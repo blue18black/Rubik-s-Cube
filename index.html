@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ルービックキューブ</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #0a0a0f;
+    color: #e8e8f0;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow: hidden;
+    user-select: none;
+  }
+  header {
+    padding: 14px 0 6px;
+    letter-spacing: 0.18em;
+    font-size: 12px;
+    text-transform: uppercase;
+    color: #444;
+  }
+  #canvas-container {
+    flex: 1;
+    width: 100%;
+    position: relative;
+    touch-action: none;
+  }
+  canvas { display: block; }
+
+  /* hint overlay */
+  #hint {
+    position: absolute;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 11px;
+    color: #2a2a3a;
+    letter-spacing: 0.07em;
+    pointer-events: none;
+    white-space: nowrap;
+    transition: color 0.3s;
+  }
+  #hint.active { color: #444; }
+
+  /* bottom bar */
+  #ui {
+    padding: 10px 16px 22px;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    grid-template-rows: auto auto;
+    align-items: center;
+    gap: 8px 0;
+    width: 100%;
+    max-width: 480px;
+  }
+  /* sub-actions row: shuffle + reset on sides, move count center */
+  #sub-actions {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+  }
+
+  button {
+    background: #13131e;
+    border: 1px solid #252535;
+    color: #888;
+    padding: 9px 18px;
+    border-radius: 8px;
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s, color 0.12s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button:hover { background: #1c1c2e; border-color: #3a3a50; color: #bbb; }
+  button:disabled {
+    opacity: 0.35;
+    cursor: default;
+    pointer-events: none;
+  }
+
+  /* Lock toggle — large, centered, full row */
+  #lock-btn {
+    grid-column: 1 / -1;
+    justify-self: center;
+    background: #13131e;
+    border: 1.5px solid #2e2e44;
+    color: #777;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 15px 48px;
+    border-radius: 14px;
+    font-size: 16px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    width: 88%;
+    transition: background 0.15s, border-color 0.2s, color 0.15s, box-shadow 0.2s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #lock-btn .icon { font-size: 20px; line-height: 1; }
+  #lock-btn.locked {
+    background: #0c1828;
+    border-color: #2060a0;
+    color: #60aaee;
+    box-shadow: 0 0 18px rgba(40,120,220,0.18);
+  }
+
+  /* primary */
+  button.primary {
+    background: #181050;
+    border-color: #3c32a0;
+    color: #9890e8;
+  }
+  button.primary:hover { background: #201860; }
+
+  #move-count {
+    font-size: 12px;
+    color: #333;
+    min-width: 56px;
+    text-align: center;
+  }
+
+  /* swipe feedback ring - shows briefly on face touch */
+  #swipe-ring {
+    position: absolute;
+    width: 52px; height: 52px;
+    border: 2px solid rgba(100,160,255,0.6);
+    border-radius: 50%;
+    pointer-events: none;
+    transform: translate(-50%,-50%) scale(0);
+    transition: transform 0.15s ease, opacity 0.3s ease;
+    opacity: 0;
+  }
+  #swipe-ring.show {
+    transform: translate(-50%,-50%) scale(1);
+    opacity: 1;
+  }
+
+  /* swipe direction arrows */
+  .swipe-arrow {
+    stroke: #64a0ff;
+    stroke-width: 4;
+    stroke-linecap: round;
+    fill: none;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+    filter: drop-shadow(0 0 4px rgba(100,160,255,0.7));
+  }
+  .swipe-arrow.show { opacity: 0.95; }
+  .swipe-arrowhead {
+    fill: #64a0ff;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+    filter: drop-shadow(0 0 4px rgba(100,160,255,0.7));
+  }
+  .swipe-arrowhead.show { opacity: 0.95; }
+</style>
+</head>
+<body>
+<header>Rubik's Cube</header>
+<div id="canvas-container">
+  <div id="hint">ドラッグで視点回転</div>
+  <div id="swipe-ring"></div>
+  <svg id="arrow-layer" width="100%" height="100%" style="position:absolute;top:0;left:0;pointer-events:none;overflow:visible;"></svg>
+</div>
+<div id="ui">
+  <button id="lock-btn" onclick="toggleLock()">
+    <span class="icon">🔓</span><span id="lock-label">固定OFF</span>
+  </button>
+  <div id="sub-actions">
+    <button id="undo-btn" onclick="undoMove()" disabled>↩ 戻る</button>
+    <button class="primary" onclick="doShuffle()">シャッフル</button>
+    <div id="move-count">0 手</div>
+    <button onclick="doReset()">リセット</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ═══════════════════════════════════════════════
+//  STATE & SCENE
+// ═══════════════════════════════════════════════
+const container = document.getElementById('canvas-container');
+const hintEl    = document.getElementById('hint');
+const ringEl    = document.getElementById('swipe-ring');
+
+const scene    = new THREE.Scene();
+const camera   = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(window.devicePixelRatio);
+container.appendChild(renderer.domElement);
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+const sun = new THREE.DirectionalLight(0xffffff, 0.9);
+sun.position.set(6, 9, 7); scene.add(sun);
+const fill = new THREE.DirectionalLight(0x6688ff, 0.25);
+fill.position.set(-5,-4,-5); scene.add(fill);
+
+function resize() {
+  const w = container.clientWidth, h = container.clientHeight;
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+resize();
+window.addEventListener('resize', resize);
+
+// Face color order: 0=U(white) 1=D(yellow) 2=F(red) 3=B(orange) 4=R(blue) 5=L(green)
+const FACE_HEX = [0xfafafa, 0xf5c518, 0xe03030, 0xff6b1a, 0x1a6ee6, 0x22aa22];
+const INNER    = 0x101018;
+const GAP = 1.06, CS = 0.47;
+
+let S; // logical state S[face][row][col]
+function freshState() {
+  S = Array.from({length:6}, (_,f) =>
+    Array.from({length:3}, () => Array(3).fill(f))
+  );
+}
+
+let cubieGrid, cubieGroup;
+let meshToIdx = new Map(); // mesh → [ix,iy,iz]
+
+function buildGrid() {
+  if (cubieGroup) scene.remove(cubieGroup);
+  cubieGroup = new THREE.Group();
+  cubieGrid  = [];
+  meshToIdx  = new Map();
+  for (let ix=0;ix<3;ix++) {
+    cubieGrid.push([]);
+    for (let iy=0;iy<3;iy++) {
+      cubieGrid[ix].push([]);
+      for (let iz=0;iz<3;iz++) {
+        if (ix===1&&iy===1&&iz===1) { cubieGrid[ix][iy].push(null); continue; }
+        const mats = Array.from({length:6},()=>new THREE.MeshLambertMaterial({color:INNER}));
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(CS*2,CS*2,CS*2), mats);
+        mesh.position.set((ix-1)*GAP,(iy-1)*GAP,(iz-1)*GAP);
+        cubieGroup.add(mesh);
+        cubieGrid[ix][iy].push(mesh);
+        meshToIdx.set(mesh, [ix,iy,iz]);
+      }
+    }
+  }
+  scene.add(cubieGroup);
+}
+
+function paintFromState() {
+  for (let ix=0;ix<3;ix++) for (let iy=0;iy<3;iy++) for (let iz=0;iz<3;iz++) {
+    const m = cubieGrid[ix][iy][iz]; if (!m) continue;
+    const mt = m.material;
+    for (let s=0;s<6;s++) mt[s].color.setHex(INNER);
+    if (ix===2) mt[0].color.setHex(FACE_HEX[S[4][2-iy][2-iz]]);
+    if (ix===0) mt[1].color.setHex(FACE_HEX[S[5][2-iy][iz]]);
+    if (iy===2) mt[2].color.setHex(FACE_HEX[S[0][iz][ix]]);
+    if (iy===0) mt[3].color.setHex(FACE_HEX[S[1][2-iz][ix]]);
+    if (iz===2) mt[4].color.setHex(FACE_HEX[S[2][2-iy][ix]]);
+    if (iz===0) mt[5].color.setHex(FACE_HEX[S[3][2-iy][2-ix]]);
+  }
+}
+
+// ═══════════════════════════════════════════════
+//  LOGICAL MOVES
+// ═══════════════════════════════════════════════
+// Note: paintFromState uses a coordinate system where CW visually = CCW mathematically,
+// so the formulas are intentionally swapped vs standard matrix rotation.
+function rotFaceCW(f)  { const s=S[f],t=s.map(r=>[...r]); for(let r=0;r<3;r++) for(let c=0;c<3;c++) s[r][c]=t[c][2-r]; }
+function rotFaceCCW(f) { const s=S[f],t=s.map(r=>[...r]); for(let r=0;r<3;r++) for(let c=0;c<3;c++) s[r][c]=t[2-c][r]; }
+
+function cycle4(strips, dir) {
+  const vals = strips.map(strip=>strip.map(([f,r,c])=>S[f][r][c]));
+  const order = dir===1 ? [3,0,1,2] : [1,2,3,0];
+  for (let k=0;k<4;k++) for (let i=0;i<3;i++)
+    S[strips[k][i][0]][strips[k][i][1]][strips[k][i][2]] = vals[order[k]][i];
+}
+
+// Strips derived rigorously from paintFromState + rotateIdx + rotation matrices.
+// Each strip is 3 [face,row,col] triples. cycle4 CW: strip[k] ← strip[k-1].
+function applyLogical(face, dir) {
+  const mv = {
+    U:()=>{ dir===1?rotFaceCW(0):rotFaceCCW(0);
+      cycle4([[[5,0,0],[3,0,2],[5,0,1]],
+              [[2,0,0],[5,0,2],[2,0,1]],
+              [[4,0,0],[2,0,2],[4,0,1]],
+              [[3,0,0],[4,0,2],[3,0,1]]],dir); },
+    D:()=>{ dir===1?rotFaceCW(1):rotFaceCCW(1);
+      cycle4([[[5,2,0],[3,2,2],[5,2,1]],
+              [[3,2,0],[4,2,2],[3,2,1]],
+              [[4,2,0],[2,2,2],[4,2,1]],
+              [[2,2,0],[5,2,2],[2,2,1]]],dir); },
+    F:()=>{ dir===1?rotFaceCW(2):rotFaceCCW(2);
+      cycle4([[[5,2,2],[1,0,0],[5,1,2]],
+              [[1,0,2],[4,2,0],[1,0,1]],
+              [[4,0,0],[0,2,2],[4,1,0]],
+              [[0,2,0],[5,0,2],[0,2,1]]],dir); },
+    B:()=>{ dir===1?rotFaceCW(3):rotFaceCCW(3);
+      cycle4([[[5,2,0],[1,2,0],[5,1,0]],
+              [[0,0,0],[5,0,0],[0,0,1]],
+              [[4,0,2],[0,0,2],[4,1,2]],
+              [[1,2,2],[4,2,2],[1,2,1]]],dir); },
+    R:()=>{ dir===1?rotFaceCW(4):rotFaceCCW(4);
+      cycle4([[[1,2,2],[3,2,0],[1,1,2]],
+              [[3,0,0],[0,0,2],[3,1,0]],
+              [[0,2,2],[2,0,2],[0,1,2]],
+              [[2,2,2],[1,0,2],[2,1,2]]],dir); },
+    L:()=>{ dir===1?rotFaceCW(5):rotFaceCCW(5);
+      cycle4([[[1,2,0],[3,2,2],[1,1,0]],
+              [[2,2,0],[1,0,0],[2,1,0]],
+              [[0,2,0],[2,0,0],[0,1,0]],
+              [[3,0,2],[0,0,0],[3,1,2]]],dir); },
+    // Middle slices (no own face — only the 4-way cycle, no rotFaceCW call)
+    M:()=>{ cycle4([[[1,2,1],[3,2,1],[1,1,1]],
+              [[3,0,1],[0,0,1],[3,1,1]],
+              [[0,2,1],[2,0,1],[0,1,1]],
+              [[2,2,1],[1,0,1],[2,1,1]]],dir); },
+    E:()=>{ cycle4([[[5,1,0],[3,1,2],[5,1,1]],
+              [[2,1,0],[5,1,2],[2,1,1]],
+              [[4,1,0],[2,1,2],[4,1,1]],
+              [[3,1,0],[4,1,2],[3,1,1]]],dir); },
+    S:()=>{ cycle4([[[5,2,1],[1,1,0],[5,1,1]],
+              [[1,1,2],[4,2,1],[1,1,1]],
+              [[4,0,1],[0,1,2],[4,1,1]],
+              [[0,1,0],[5,0,1],[0,1,1]]],dir); },
+  };
+  mv[face]();
+}
+
+// ═══════════════════════════════════════════════
+//  ANIMATION QUEUE
+// ═══════════════════════════════════════════════
+let queue=[], busy=false, moveCount=0;
+let moveHistory = []; // {face,dir} of every executed move (for undo)
+
+function move(face, dir, silent=false, recordHistory=true) {
+  queue.push({face,dir,silent,recordHistory});
+  if (!busy) pump();
+}
+
+function pump() {
+  if (!queue.length) { busy=false; return; }
+  busy=true;
+  const {face,dir,silent,recordHistory}=queue.shift();
+  animateSlice(face, dir, ()=>{
+    applyLogical(face, dir);
+    paintFromState();
+    if (!silent) { moveCount++; document.getElementById('move-count').textContent=moveCount+' 手'; }
+    if (recordHistory) {
+      moveHistory.push({face,dir});
+      updateUndoButton();
+    }
+    pump();
+  });
+}
+
+function undoMove() {
+  if (moveHistory.length === 0) return;
+  const last = moveHistory.pop();
+  // Reverse: same face, opposite dir. Don't re-record (avoid pushing the undo back onto history).
+  queue.push({face:last.face, dir:-last.dir, silent:false, recordHistory:false});
+  if (!busy) pump();
+  updateUndoButton();
+}
+
+function updateUndoButton() {
+  const btn = document.getElementById('undo-btn');
+  if (!btn) return;
+  btn.disabled = moveHistory.length === 0;
+}
+
+const SLICE_FILT = {
+  U:(ix,iy,iz)=>iy===2, D:(ix,iy,iz)=>iy===0,
+  F:(ix,iy,iz)=>iz===2, B:(ix,iy,iz)=>iz===0,
+  R:(ix,iy,iz)=>ix===2, L:(ix,iy,iz)=>ix===0,
+  M:(ix,iy,iz)=>ix===1, E:(ix,iy,iz)=>iy===1, S:(ix,iy,iz)=>iz===1,
+};
+const SLICE_AXIS = {
+  U:new THREE.Vector3(0,1,0),  D:new THREE.Vector3(0,-1,0),
+  F:new THREE.Vector3(0,0,1),  B:new THREE.Vector3(0,0,-1),
+  R:new THREE.Vector3(1,0,0),  L:new THREE.Vector3(-1,0,0),
+  M:new THREE.Vector3(1,0,0),  E:new THREE.Vector3(0,1,0),  S:new THREE.Vector3(0,0,1),
+};
+
+// Rotate grid index [ix,iy,iz] (0-2, center=1) around a face axis by 90°*dir.
+function rotateIdx(ix, iy, iz, face, dir) {
+  let x=ix-1, y=iy-1, z=iz-1, nx=x, ny=y, nz=z;
+  if (face==='U') { nx=dir>0? z:-z; nz=dir>0?-x: x; }
+  if (face==='D') { nx=dir>0?-z: z; nz=dir>0? x:-x; }
+  if (face==='F') { nx=dir>0?-y: y; ny=dir>0? x:-x; }
+  if (face==='B') { nx=dir>0? y:-y; ny=dir>0?-x: x; }
+  if (face==='R') { ny=dir>0?-z: z; nz=dir>0? y:-y; }
+  if (face==='L') { ny=dir>0? z:-z; nz=dir>0?-y: y; }
+  if (face==='M') { ny=dir>0?-z: z; nz=dir>0? y:-y; } // same axis convention as R
+  if (face==='E') { nx=dir>0? z:-z; nz=dir>0?-x: x; } // same axis convention as U
+  if (face==='S') { nx=dir>0?-y: y; ny=dir>0? x:-x; } // same axis convention as F
+  return [nx+1, ny+1, nz+1];
+}
+
+function animateSlice(face, dir, done) {
+  const filt=SLICE_FILT[face], axis=SLICE_AXIS[face];
+
+  // Collect slice cubies with their current grid positions
+  const sliceCubies=[];
+  for(let ix=0;ix<3;ix++) for(let iy=0;iy<3;iy++) for(let iz=0;iz<3;iz++)
+    if(filt(ix,iy,iz)&&cubieGrid[ix][iy][iz])
+      sliceCubies.push({mesh:cubieGrid[ix][iy][iz], ix, iy, iz});
+
+  const pivot=new THREE.Group();
+  scene.add(pivot);
+  sliceCubies.forEach(({mesh})=>{cubieGroup.remove(mesh);pivot.add(mesh);});
+
+  const target=dir*Math.PI/2, dur=160, t0=performance.now();
+  (function tick(now){
+    const p=Math.min((now-t0)/dur,1);
+    const e=p<.5?2*p*p:-1+(4-2*p)*p;
+    pivot.setRotationFromAxisAngle(axis,target*e);
+    renderer.render(scene,camera);
+    if(p<1){requestAnimationFrame(tick);return;}
+
+    // Build new grid: non-slice cubies stay
+    const newGrid=Array.from({length:3},()=>Array.from({length:3},()=>Array(3).fill(null)));
+    for(let ix=0;ix<3;ix++) for(let iy=0;iy<3;iy++) for(let iz=0;iz<3;iz++)
+      if(!filt(ix,iy,iz)) newGrid[ix][iy][iz]=cubieGrid[ix][iy][iz];
+
+    // Snap slice cubies using mathematically computed new positions
+    sliceCubies.forEach(({mesh, ix, iy, iz})=>{
+      pivot.remove(mesh);
+      cubieGroup.add(mesh);
+      const [nix,niy,niz]=rotateIdx(ix,iy,iz,face,dir);
+      mesh.position.set((nix-1)*GAP,(niy-1)*GAP,(niz-1)*GAP);
+      mesh.quaternion.set(0,0,0,1);
+      newGrid[nix][niy][niz]=mesh;
+      meshToIdx.set(mesh,[nix,niy,niz]);
+    });
+
+    cubieGrid=newGrid;
+    scene.remove(pivot);
+    done();
+  })(t0);
+}
+
+// ═══════════════════════════════════════════════
+//  SWIPE → FACE MOVE LOGIC
+// ═══════════════════════════════════════════════
+// Strategy:
+//  1. Raycast to find hit cubie and which BoxGeometry face was hit (faceIndex/2)
+//  2. Determine the face normal in world space → which cube-face (U/D/F/B/R/L)
+//  3. Project swipe direction onto the hit face's tangent plane
+//  4. Determine which slice the cubie belongs to (row/col) and which face to turn + direction
+
+const raycaster = new THREE.Raycaster();
+
+// Convert screen pos to NDC
+function toNDC(cx, cy) {
+  const rect = renderer.domElement.getBoundingClientRect();
+  return new THREE.Vector2(
+    ((cx - rect.left) / rect.width)  * 2 - 1,
+   -((cy - rect.top)  / rect.height) * 2 + 1
+  );
+}
+
+// Get all cubie meshes as flat array
+function allMeshes() {
+  const out=[];
+  for(let ix=0;ix<3;ix++) for(let iy=0;iy<3;iy++) for(let iz=0;iz<3;iz++)
+    if(cubieGrid[ix][iy][iz]) out.push(cubieGrid[ix][iy][iz]);
+  return out;
+}
+
+// BoxGeometry face index → outward normal (local = world since no rotation)
+// Three.js BoxGeometry face order per material index:
+//   0=+X, 1=-X, 2=+Y, 3=-Y, 4=+Z, 5=-Z
+const BOX_NORMALS = [
+  new THREE.Vector3( 1, 0, 0),
+  new THREE.Vector3(-1, 0, 0),
+  new THREE.Vector3( 0, 1, 0),
+  new THREE.Vector3( 0,-1, 0),
+  new THREE.Vector3( 0, 0, 1),
+  new THREE.Vector3( 0, 0,-1),
+];
+
+// face normal → cube face name
+function normalToFaceName(n) {
+  // largest absolute component wins
+  const ax=Math.abs(n.x),ay=Math.abs(n.y),az=Math.abs(n.z);
+  if(ax>=ay&&ax>=az) return n.x>0?'R':'L';
+  if(ay>=ax&&ay>=az) return n.y>0?'U':'D';
+  return n.z>0?'F':'B';
+}
+
+// swipeToMove: given touched face, cubie grid index, and screen swipe delta,
+// returns {face, dir} for the slice move.
+//
+// Table derived via cross-product:  rotation_axis = cross(face_normal, swipe_world_dir)
+// then verified with Three.js rotation matrices.
+//
+// SWIPE_TABLE[faceName][worldSwipeAxis] = { sc: 'ix'|'iy'|'iz', slices: {0:[face,dir], 2:[face,dir]} }
+// sc = which grid coordinate of the touched cubie selects the slice.
+// slices[0] = when that coord is 0, slices[2] = when coord is 2.
+// Positive swipe sign is assumed; negative swipe reverses dir.
+const SWIPE_TABLE = {
+  U: {
+    x: { sc:'iz', slices:{ 0:['B',+1], 1:['S',-1], 2:['F',-1] } },
+    z: { sc:'ix', slices:{ 0:['L',-1], 1:['M',+1], 2:['R',+1] } },
+  },
+  D: {
+    x: { sc:'iz', slices:{ 0:['B',-1], 1:['S',+1], 2:['F',+1] } },
+    z: { sc:'ix', slices:{ 0:['L',+1], 1:['M',-1], 2:['R',-1] } },
+  },
+  F: {
+    x: { sc:'iy', slices:{ 0:['D',-1], 1:['E',+1], 2:['U',+1] } },
+    y: { sc:'ix', slices:{ 0:['L',+1], 1:['M',-1], 2:['R',-1] } },
+  },
+  B: {
+    x: { sc:'iy', slices:{ 0:['D',+1], 1:['E',-1], 2:['U',-1] } },
+    y: { sc:'ix', slices:{ 0:['L',-1], 1:['M',+1], 2:['R',+1] } },
+  },
+  R: {
+    z: { sc:'iy', slices:{ 0:['D',+1], 1:['E',-1], 2:['U',-1] } },
+    y: { sc:'iz', slices:{ 0:['B',-1], 1:['S',+1], 2:['F',+1] } },
+  },
+  L: {
+    z: { sc:'iy', slices:{ 0:['D',-1], 1:['E',+1], 2:['U',+1] } },
+    y: { sc:'iz', slices:{ 0:['B',+1], 1:['S',-1], 2:['F',-1] } },
+  },
+};
+
+function swipeToMove(faceName, idx, dx, dy) {
+  const [ix,iy,iz] = idx;
+
+  // Convert screen swipe to world-space vector using camera orientation
+  const camRight = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0).normalize();
+  const camUp    = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1).normalize();
+  const swipe = new THREE.Vector3()
+    .addScaledVector(camRight,  dx)
+    .addScaledVector(camUp,    -dy); // screen y is inverted in WebGL
+
+  // Project out the face normal so swipe is tangent to the face
+  const faceNormMap = { R:0, L:1, U:2, D:3, F:4, B:5 };
+  const faceNorm = BOX_NORMALS[faceNormMap[faceName]];
+  const proj = swipe.clone().addScaledVector(faceNorm, -swipe.dot(faceNorm));
+
+  // Find dominant world axis of the projected swipe
+  const ax=Math.abs(proj.x), ay=Math.abs(proj.y), az=Math.abs(proj.z);
+  let swipeAxis, swipeSign;
+  if(ax>=ay && ax>=az)      { swipeAxis='x'; swipeSign=proj.x>0?1:-1; }
+  else if(ay>=ax && ay>=az) { swipeAxis='y'; swipeSign=proj.y>0?1:-1; }
+  else                       { swipeAxis='z'; swipeSign=proj.z>0?1:-1; }
+
+  const entry = SWIPE_TABLE[faceName]?.[swipeAxis];
+  if (!entry) return null;
+
+  // Read the grid coordinate that selects the slice
+  const coord = { ix, iy, iz }[entry.sc];
+  const sliceDef = entry.slices[coord]; // [face, baseDir]
+  if (!sliceDef) return null; // middle slice — skip
+
+  const [sliceFace, baseDir] = sliceDef;
+  return { face: sliceFace, dir: baseDir * swipeSign };
+}
+
+// ═══════════════════════════════════════════════
+//  SWIPE DIRECTION ARROWS
+// ═══════════════════════════════════════════════
+const arrowLayer = document.getElementById('arrow-layer');
+const WORLD_AXIS_VEC = {
+  x: new THREE.Vector3(1,0,0),
+  y: new THREE.Vector3(0,1,0),
+  z: new THREE.Vector3(0,0,1),
+};
+
+function clearArrows() {
+  arrowLayer.innerHTML = '';
+}
+
+// Show 4 arrows (2 valid swipe axes × 2 directions) radiating from the touch point.
+// Also stores the candidate directions+moves in `activeArrows` so swipeToMove can pick
+// the closest-matching arrow instead of re-deriving the axis (avoids degenerate-projection bugs).
+let activeArrows = []; // [{screenDX, screenDY, face, dir}]
+
+function showArrows(faceName, idx, screenX, screenY) {
+  clearArrows();
+  activeArrows = [];
+  const [ix,iy,iz] = idx;
+  const table = SWIPE_TABLE[faceName];
+  if (!table) return;
+
+  const rect = renderer.domElement.getBoundingClientRect();
+  const originX = screenX - rect.left;
+  const originY = screenY - rect.top;
+
+  const ARROW_LEN = 46;
+
+  for (const axis of Object.keys(table)) {
+    const entry = table[axis];
+    const coord = { ix, iy, iz }[entry.sc];
+    const sliceDef = entry.slices[coord];
+    if (!sliceDef) continue; // no entry for this coord — skip
+    const [sliceFace, baseDir] = sliceDef;
+
+    // World direction for this axis
+    const worldDir = WORLD_AXIS_VEC[axis];
+
+    // Project world direction to screen space (camera right/up basis)
+    const camRight = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0).normalize();
+    const camUp    = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1).normalize();
+    const screenDX = worldDir.dot(camRight);
+    const screenDY = -worldDir.dot(camUp); // screen y inverted
+
+    const len = Math.sqrt(screenDX*screenDX + screenDY*screenDY);
+    if (len < 0.15) continue; // axis too edge-on to screen — not swipeable, skip
+    const ndx = screenDX/len, ndy = screenDY/len;
+
+    // Draw both + and - directions along this axis, and record each as a candidate.
+    // sign=+1 along (ndx,ndy) corresponds to swipeSign=+1 on this world axis → dir = baseDir*+1
+    // sign=-1 corresponds to swipeSign=-1 → dir = baseDir*-1
+    for (const sign of [1, -1]) {
+      drawArrow(originX, originY, ndx*sign, ndy*sign, ARROW_LEN);
+      activeArrows.push({ dx: ndx*sign, dy: ndy*sign, face: sliceFace, dir: baseDir*sign });
+    }
+  }
+}
+
+// Pick the candidate arrow whose direction best matches the actual swipe (dx,dy).
+function matchArrow(dx, dy) {
+  if (!activeArrows.length) return null;
+  const len = Math.sqrt(dx*dx+dy*dy);
+  if (len < 0.001) return null;
+  const ndx = dx/len, ndy = dy/len;
+  let best = null, bestDot = -Infinity;
+  for (const a of activeArrows) {
+    const d = a.dx*ndx + a.dy*ndy;
+    if (d > bestDot) { bestDot = d; best = a; }
+  }
+  if (!best || bestDot < 0.3) return null; // swipe too ambiguous / perpendicular to all arrows
+  return { face: best.face, dir: best.dir };
+}
+
+function drawArrow(ox, oy, dx, dy, len) {
+  const innerR = 30; // gap from touch point
+  const x1 = ox + dx*innerR, y1 = oy + dy*innerR;
+  const x2 = ox + dx*(innerR+len), y2 = oy + dy*(innerR+len);
+
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const line = document.createElementNS(svgNS, 'line');
+  line.setAttribute('x1', x1); line.setAttribute('y1', y1);
+  line.setAttribute('x2', x2); line.setAttribute('y2', y2);
+  line.setAttribute('class', 'swipe-arrow show');
+  arrowLayer.appendChild(line);
+
+  // Arrowhead as a small triangle at (x2,y2) pointing in (dx,dy)
+  const headLen = 11, headW = 7;
+  const perpX = -dy, perpY = dx;
+  const tipX = x2 + dx*headLen*0.4, tipY = y2 + dy*headLen*0.4;
+  const baseX = x2 - dx*headLen*0.6, baseY = y2 - dy*headLen*0.6;
+  const p1x = baseX + perpX*headW, p1y = baseY + perpY*headW;
+  const p2x = baseX - perpX*headW, p2y = baseY - perpY*headW;
+
+  const tri = document.createElementNS(svgNS, 'polygon');
+  tri.setAttribute('points', `${tipX},${tipY} ${p1x},${p1y} ${p2x},${p2y}`);
+  tri.setAttribute('class', 'swipe-arrowhead show');
+  arrowLayer.appendChild(tri);
+}
+
+
+let locked = false; // true = swipe moves cube faces; false = swipe rotates camera
+
+function toggleLock() {
+  locked = !locked;
+  const btn   = document.getElementById('lock-btn');
+  const label = document.getElementById('lock-label');
+  if (locked) {
+    btn.classList.add('locked');
+    btn.querySelector('.icon').textContent = '🔒';
+    label.textContent = '固定ON';
+    hintEl.textContent = 'マスをタッチ→矢印の方向になぞって回転';
+    hintEl.classList.add('active');
+  } else {
+    btn.classList.remove('locked');
+    btn.querySelector('.icon').textContent = '🔓';
+    label.textContent = '固定OFF';
+    hintEl.textContent = 'ドラッグで視点回転';
+    hintEl.classList.remove('active');
+  }
+}
+
+// Pointer state
+let pointerDown  = false;
+let startX=0, startY=0;
+let lastX=0,  lastY=0;
+let hitMesh=null, hitFaceIdx=0;
+const SWIPE_THRESHOLD = 12; // px before we commit to a swipe/rotate
+let committed = false; // have we started acting on this gesture?
+
+// Camera orbit state — true arcball/trackball. Both drag axes rotate around the
+// camera's OWN current local axes (not a fixed world Y), so there's no preferred
+// "up" direction and no flip/reversal no matter how the cube has been spun.
+const CAMR=11;
+const camQuat = new THREE.Quaternion();
+function camUpdate(){
+  const offset = new THREE.Vector3(0,0,CAMR).applyQuaternion(camQuat);
+  camera.position.copy(offset);
+  camera.quaternion.copy(camQuat);
+  camera.updateMatrixWorld();
+}
+// Initialize with the same default viewing angle as before (theta=0.55, phi=0.85)
+camQuat.setFromEuler(new THREE.Euler(0.85 - Math.PI/2, 0.55, 0, 'YXZ'));
+camUpdate();
+
+function getPointer(e) {
+  if (e.touches) return {x:e.touches[0].clientX, y:e.touches[0].clientY};
+  return {x:e.clientX, y:e.clientY};
+}
+
+function onPointerDown(e) {
+  const {x,y} = getPointer(e);
+  startX=lastX=x; startY=lastY=y;
+  pointerDown=true; committed=false; hitMesh=null;
+
+  if (locked) {
+    // Raycast to find which cubie face was touched
+    const ndc = toNDC(x,y);
+    raycaster.setFromCamera(ndc, camera);
+    const hits = raycaster.intersectObjects(allMeshes(), false);
+    if (hits.length) {
+      hitMesh     = hits[0].object;
+      hitFaceIdx  = Math.floor(hits[0].faceIndex / 2); // BoxGeometry: 2 tris per face
+      // show ring
+      const rect = renderer.domElement.getBoundingClientRect();
+      ringEl.style.left = (x - rect.left) + 'px';
+      ringEl.style.top  = (y - rect.top)  + 'px';
+      ringEl.classList.add('show');
+
+      const idx = meshToIdx.get(hitMesh);
+      const faceName = normalToFaceName(BOX_NORMALS[hitFaceIdx]);
+      if (idx) showArrows(faceName, idx, x, y);
+    }
+  }
+}
+
+function onPointerMove(e) {
+  if (!pointerDown) return;
+  const {x,y} = getPointer(e);
+  const dx = x - startX, dy = y - startY;
+  const dist = Math.sqrt(dx*dx+dy*dy);
+
+  if (!committed && dist < SWIPE_THRESHOLD) { lastX=x; lastY=y; return; }
+  committed = true;
+  ringEl.classList.remove('show');
+  clearArrows();
+
+  if (locked && hitMesh) {
+    // Only fire the move once per gesture (on first threshold cross)
+    // We'll fire immediately on commit, then block
+    if (dist >= SWIPE_THRESHOLD && !hitMesh._swipeFired) {
+      hitMesh._swipeFired = true;
+      const result = matchArrow(dx, dy);
+      if (result && !busy) move(result.face, result.dir);
+    }
+  } else if (!locked) {
+    // orbit camera — true arcball: rotate around the camera's OWN current right/up axes,
+    // so dragging always feels consistent regardless of how the cube has been spun.
+    const ddx = x - lastX, ddy = y - lastY;
+    const ROTATE_SPEED = 0.007;
+    const camRightAxis = new THREE.Vector3(1,0,0).applyQuaternion(camQuat);
+    const camUpAxis    = new THREE.Vector3(0,1,0).applyQuaternion(camQuat);
+    const yawQ   = new THREE.Quaternion().setFromAxisAngle(camUpAxis,    -ddx*ROTATE_SPEED);
+    const pitchQ = new THREE.Quaternion().setFromAxisAngle(camRightAxis, -ddy*ROTATE_SPEED);
+    camQuat.premultiply(yawQ).premultiply(pitchQ);
+    camQuat.normalize();
+    camUpdate();
+  }
+  lastX=x; lastY=y;
+}
+
+function onPointerUp() {
+  if (hitMesh) hitMesh._swipeFired = false;
+  pointerDown=false; committed=false; hitMesh=null;
+  ringEl.classList.remove('show');
+  clearArrows();
+  activeArrows = [];
+}
+
+// Attach events
+const el = renderer.domElement;
+el.addEventListener('mousedown',  onPointerDown);
+el.addEventListener('touchstart', onPointerDown, {passive:true});
+window.addEventListener('mousemove',  onPointerMove);
+window.addEventListener('touchmove',  e=>{ onPointerMove(e); if(locked) e.preventDefault(); }, {passive:false});
+window.addEventListener('mouseup',  onPointerUp);
+window.addEventListener('touchend', onPointerUp);
+
+// ═══════════════════════════════════════════════
+//  SHUFFLE / RESET
+// ═══════════════════════════════════════════════
+const FACES = ['U','D','F','B','R','L'];
+function doShuffle() {
+  for(let i=0;i<22;i++) move(FACES[Math.floor(Math.random()*6)],Math.random()<.5?1:-1,true,false);
+  const iv=setInterval(()=>{
+    if(!busy&&!queue.length){
+      moveCount=0;
+      document.getElementById('move-count').textContent='0 手';
+      moveHistory=[];
+      updateUndoButton();
+      clearInterval(iv);
+    }
+  },50);
+}
+function doReset() {
+  queue=[]; busy=false; moveCount=0;
+  document.getElementById('move-count').textContent='0 手';
+  moveHistory=[];
+  updateUndoButton();
+  freshState(); buildGrid(); paintFromState();
+}
+
+// ═══════════════════════════════════════════════
+//  RENDER LOOP
+// ═══════════════════════════════════════════════
+(function loop(){ requestAnimationFrame(loop); if(!busy) renderer.render(scene,camera); })();
+
+freshState(); buildGrid(); paintFromState();
+</script>
+</body>
+</html>
