@@ -2,831 +2,105 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ルービックキューブ</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ルービックキューブ 3D</title>
+<meta name="description" content="指の動きに面がついてくる、手触りのあるルービックキューブ。ブラウザですぐ遊べます。">
+<meta name="theme-color" content="#e4e7ee">
 <style>
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  body {
-    background: #0a0a0f;
-    color: #e8e8f0;
-    font-family: 'Segoe UI', system-ui, sans-serif;
-    height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    overflow: hidden;
-    user-select: none;
-  }
-  header {
-    padding: 14px 0 6px;
-    letter-spacing: 0.18em;
-    font-size: 12px;
-    text-transform: uppercase;
-    color: #444;
-  }
-  #canvas-container {
-    flex: 1;
-    width: 100%;
-    position: relative;
-    touch-action: none;
-  }
-  canvas { display: block; }
-
-  /* hint overlay */
-  #hint {
-    position: absolute;
-    bottom: 14px;
-    left: 50%;
-    transform: translateX(-50%);
-    font-size: 11px;
-    color: #2a2a3a;
-    letter-spacing: 0.07em;
-    pointer-events: none;
-    white-space: nowrap;
-    transition: color 0.3s;
-  }
-  #hint.active { color: #444; }
-
-  /* bottom bar */
-  #ui {
-    padding: 10px 16px 22px;
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    grid-template-rows: auto auto;
-    align-items: center;
-    gap: 8px 0;
-    width: 100%;
-    max-width: 480px;
-  }
-  /* sub-actions row: shuffle + reset on sides, move count center */
-  #sub-actions {
-    grid-column: 1 / -1;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 10px;
-  }
-
-  button {
-    background: #13131e;
-    border: 1px solid #252535;
-    color: #888;
-    padding: 9px 18px;
-    border-radius: 8px;
-    font-size: 12px;
-    letter-spacing: 0.04em;
-    cursor: pointer;
-    transition: background 0.12s, border-color 0.12s, color 0.12s;
-    -webkit-tap-highlight-color: transparent;
-  }
-  button:hover { background: #1c1c2e; border-color: #3a3a50; color: #bbb; }
-  button:disabled {
-    opacity: 0.35;
-    cursor: default;
-    pointer-events: none;
-  }
-
-  /* Lock toggle — large, centered, full row */
-  #lock-btn {
-    grid-column: 1 / -1;
-    justify-self: center;
-    background: #13131e;
-    border: 1.5px solid #2e2e44;
-    color: #777;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    padding: 15px 48px;
-    border-radius: 14px;
-    font-size: 16px;
-    font-weight: 500;
-    letter-spacing: 0.06em;
-    cursor: pointer;
-    width: 88%;
-    transition: background 0.15s, border-color 0.2s, color 0.15s, box-shadow 0.2s;
-    -webkit-tap-highlight-color: transparent;
-  }
-  #lock-btn .icon { font-size: 20px; line-height: 1; }
-  #lock-btn.locked {
-    background: #0c1828;
-    border-color: #2060a0;
-    color: #60aaee;
-    box-shadow: 0 0 18px rgba(40,120,220,0.18);
-  }
-
-  /* primary */
-  button.primary {
-    background: #181050;
-    border-color: #3c32a0;
-    color: #9890e8;
-  }
-  button.primary:hover { background: #201860; }
-
-  #move-count {
-    font-size: 12px;
-    color: #333;
-    min-width: 56px;
-    text-align: center;
-  }
-
-  /* swipe feedback ring - shows briefly on face touch */
-  #swipe-ring {
-    position: absolute;
-    width: 52px; height: 52px;
-    border: 2px solid rgba(100,160,255,0.6);
-    border-radius: 50%;
-    pointer-events: none;
-    transform: translate(-50%,-50%) scale(0);
-    transition: transform 0.15s ease, opacity 0.3s ease;
-    opacity: 0;
-  }
-  #swipe-ring.show {
-    transform: translate(-50%,-50%) scale(1);
-    opacity: 1;
-  }
-
-  /* swipe direction arrows */
-  .swipe-arrow {
-    stroke: #64a0ff;
-    stroke-width: 4;
-    stroke-linecap: round;
-    fill: none;
-    opacity: 0;
-    transition: opacity 0.15s ease;
-    filter: drop-shadow(0 0 4px rgba(100,160,255,0.7));
-  }
-  .swipe-arrow.show { opacity: 0.95; }
-  .swipe-arrowhead {
-    fill: #64a0ff;
-    opacity: 0;
-    transition: opacity 0.15s ease;
-    filter: drop-shadow(0 0 4px rgba(100,160,255,0.7));
-  }
-  .swipe-arrowhead.show { opacity: 0.95; }
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#e4e7ee;color:#1d2333;font:700 16px/1.5 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic UI",sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+#view{position:fixed;inset:0;cursor:grab}#view.hold{cursor:grabbing}canvas{display:block}
+#top{position:fixed;left:0;right:0;top:0;display:flex;justify-content:center;gap:clamp(24px,8vw,60px);padding:max(12px,env(safe-area-inset-top)) 14px 0;pointer-events:none;text-align:center}
+#top div{font-size:12px;line-height:1.2;color:#5b647b}#top b{display:block;min-width:4ch;font-size:26px;color:#1d2333;font-variant-numeric:tabular-nums}
+#say{position:fixed;left:0;right:0;top:78px;text-align:center;font-size:20px;pointer-events:none;min-height:30px;padding:0 14px}
+#bar{position:fixed;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:0 12px max(14px,env(safe-area-inset-bottom));pointer-events:none}
+button{pointer-events:auto;font:inherit;color:#1d2333;background:#fff;border:0;border-radius:12px;min-height:46px;padding:0 16px;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.45;cursor:default}button:focus-visible{outline:3px solid #1a5fd0;outline-offset:2px}#mix{background:#1d2333;color:#fff}#mode{min-width:15em}
+#tip{flex-basis:100%;text-align:center;font-size:13px;color:#5b647b}
 </style>
 </head>
 <body>
-<header>Rubik's Cube</header>
-<div id="canvas-container">
-  <div id="hint">ドラッグで視点回転</div>
-  <div id="swipe-ring"></div>
-  <svg id="arrow-layer" width="100%" height="100%" style="position:absolute;top:0;left:0;pointer-events:none;overflow:visible;"></svg>
-</div>
-<div id="ui">
-  <button id="lock-btn" onclick="toggleLock()">
-    <span class="icon">🔓</span><span id="lock-label">固定OFF</span>
-  </button>
-  <div id="sub-actions">
-    <button id="undo-btn" onclick="undoMove()" disabled>↩ 戻る</button>
-    <button class="primary" onclick="doShuffle()">シャッフル</button>
-    <div id="move-count">0 手</div>
-    <button onclick="doReset()">リセット</button>
-  </div>
-</div>
+<div id="view"></div>
+<div id="top"><div>手数<b id="mv">0</b></div><div>時間<b id="tm">00:00</b></div><div>最短時間<b id="bt">--:--</b></div></div>
+<div id="say" role="status"></div>
+<div id="bar"><div id="tip"></div><button id="mode"></button><button id="undo">戻る</button><button id="mix">シャッフル</button><button id="reset">リセット</button><button id="snd">音 ♪</button></div>
+<script>const fail = () => { if (!window.OK3) document.getElementById('say').textContent = '3Dを読み込めませんでした。ネットにつないで開き直してください'; }; setTimeout(fail, 12000);</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module" onerror="fail()">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+try {
+const $ = id => document.getElementById(id), PI = Math.PI, Q = PI / 2, V3 = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), damp = (dt, k) => 1 - Math.exp(-dt * k), LITE = matchMedia('(pointer:coarse)').matches;
+const keep = { get(k, d) { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+const R = new THREE.WebGLRenderer({ antialias:true }); R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.toneMapping = THREE.NeutralToneMapping; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; $('view').append(R.domElement);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, .1, 100); scene.background = new THREE.Color(0xe4e7ee);
+{ const p = new THREE.PMREMGenerator(R); scene.environment = p.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .6; p.dispose(); }
+const sun = new THREE.DirectionalLight(0xfff6ea, 1.55); sun.position.set(-4, 10, 7); sun.castShadow = true; sun.shadow.mapSize.setScalar(LITE ? 1024 : 2048); sun.shadow.radius = 6; sun.shadow.bias = -.0004; sun.shadow.normalBias = .025; Object.assign(sun.shadow.camera, { left:-7, right:7, top:7, bottom:-7, near:1, far:32 }); scene.add(sun, new THREE.HemisphereLight(0xffffff, 0xb8bfd0, .5));
+const floor = new THREE.Mesh(new THREE.CircleGeometry(60, 40).rotateX(-Q), new THREE.ShadowMaterial({ opacity:.2 })); floor.position.y = -3.1; floor.receiveShadow = true; scene.add(floor);
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script>
-// ═══════════════════════════════════════════════
-//  STATE & SCENE
-// ═══════════════════════════════════════════════
-const container = document.getElementById('canvas-container');
-const hintEl    = document.getElementById('hint');
-const ringEl    = document.getElementById('swipe-ring');
+/* ---------- キューブ ----------
+   26個の小さな箱を実物と同じように動かす。色はシールごと箱についていて、回すと一緒に動く */
+const root = new THREE.Group(); scene.add(root); // 向き(視点)は、これを回す
+const COL = [[1, 0, 0, 0x1257d6], [-1, 0, 0, 0x12a045], [0, 1, 0, 0xf7f7f4], [0, -1, 0, 0xffd000], [0, 0, 1, 0xd8152a], [0, 0, -1, 0xff7410]].map(([x, y, z, c]) => ({ n:V3(x, y, z), m:new THREE.MeshPhysicalMaterial({ color:c, roughness:.32, clearcoat:.5, clearcoatRoughness:.25 }) }));
+const boxG = new RoundedBoxGeometry(.985, .985, .985, 5, .1), boxM = new THREE.MeshStandardMaterial({ color:0x15161a, roughness:.38 });
+const tileG = (() => { const a = .405, r = .13, s = new THREE.Shape(); s.moveTo(-a + r, -a); s.lineTo(a - r, -a); s.quadraticCurveTo(a, -a, a, -a + r); s.lineTo(a, a - r); s.quadraticCurveTo(a, a, a - r, a); s.lineTo(-a + r, a); s.quadraticCurveTo(-a, a, -a, a - r); s.lineTo(-a, -a + r); s.quadraticCurveTo(-a, -a, -a + r, -a); return new THREE.ExtrudeGeometry(s, { depth:.012, bevelEnabled:true, bevelThickness:.012, bevelSize:.014, bevelSegments:3, curveSegments:8 }).translate(0, 0, .485); })();
+let cubes = [];
+function build() { cubes.forEach(c => c.removeFromParent()); cubes = []; for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) { if (!x && !y && !z) continue; const g = new THREE.Group(), b = new THREE.Mesh(boxG, boxM); b.castShadow = b.receiveShadow = true; g.add(b); COL.forEach(({ n, m }, i) => { if (n.x * x + n.y * y + n.z * z !== 1) return; const t = new THREE.Mesh(tileG, m); t.quaternion.setFromUnitVectors(V3(0, 0, 1), n); if (n.z < 0) t.rotation.set(0, PI, 0); t.receiveShadow = true; g.add(t); (g.userData.tiles = g.userData.tiles || []).push([i, n]); }); g.position.set(x, y, z); root.add(g); cubes.push(g); } }
+const core = new THREE.Mesh(new THREE.SphereGeometry(.98, 32, 20), boxM); root.add(core);
+const snap = v => v.set(Math.round(v.x), Math.round(v.y), Math.round(v.z));
+function settle(g) { snap(g.position); const m = new THREE.Matrix4().makeRotationFromQuaternion(g.quaternion), e = m.elements; for (let i = 0; i < 12; i++) e[i] = Math.round(e[i]); g.quaternion.setFromRotationMatrix(m).normalize(); }
+function solved() { const f = {}; for (const g of cubes) for (const [i, n] of g.userData.tiles) { const w = snap(n.clone().applyQuaternion(g.quaternion)), k = w.toArray().map(v => v + 0).join(); if (f[k] === undefined) f[k] = i; else if (f[k] !== i) return false; } return true; }
 
-const scene    = new THREE.Scene();
-const camera   = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-renderer.setPixelRatio(window.devicePixelRatio);
-container.appendChild(renderer.domElement);
+/* ---------- 面を回す ---------- */
+let turn = null, queue = [], hist = [], moves = 0, live = false, t0 = 0, time = 0, party = 0, mixing = false;
+function grab(ax, layer) { const p = new THREE.Group(); root.add(p); const l = cubes.filter(g => Math.round(g.position.dot(ax)) === layer); l.forEach(g => p.add(g)); if (layer === 0) p.add(core); return { ax, layer, p, a:0, to:0, l, vel:0 }; }
+function ease(t, to, kind) { t.kind = kind; t.to = to; t.hold = false; t.from = t.a; t.t = 0; t.dur = kind === 'mix' ? .075 : clamp(Math.abs(to * Q - t.a) / 9, .1, .24); }
+function drop(t) { t.p.quaternion.setFromAxisAngle(t.ax, t.to * Q); t.p.updateMatrix(); t.l.forEach(g => { g.applyMatrix4(t.p.matrix); root.add(g); settle(g); }); if (t.layer === 0) root.add(core); t.p.removeFromParent(); turn = null; const q = ((t.to % 4) + 4) % 4; click(t.kind === 'mix' ? .05 : .13);
+  if (t.kind === 'play' && q) { hist.push([t.ax, t.layer, t.to]); moves++; if (live && !t0) t0 = performance.now(); } if (t.kind === 'back') moves = Math.max(0, moves - 1);
+  if (t.kind === 'mix' && !queue.length) { mixing = false; hist = []; moves = 0; live = !solved(); t0 = time = 0; $('say').textContent = ''; }
+  if (live && !mixing && solved()) { live = false; time = t0 ? (performance.now() - t0) / 1000 : 0; t0 = 0; const b = +keep.get('cube_best', 0), rec = !b || time < b; if (rec) keep.set('cube_best', time); party = 1.8; hist = []; $('say').textContent = `そろった！　${moves}手・${fmt(time)}${rec ? '　最短記録！' : ''}`; [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, f, .3, .08, i * .09)); } hud(); }
+const fmt = s => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+function hud() { $('mv').textContent = moves; $('undo').disabled = !hist.length || mixing; const b = +keep.get('cube_best', 0); $('bt').textContent = b ? fmt(b) : '--:--'; }
+const AX = [V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1)], FACE = { u:[1, 1, -1], d:[1, -1, 1], r:[0, 1, -1], l:[0, -1, 1], f:[2, 1, -1], b:[2, -1, 1], m:[0, 0, 1], e:[1, 0, 1], s:[2, 0, -1] };
+const push = (ax, layer, to, kind) => queue.push([ax, layer, to, kind]);
+function mix() { if (mixing || turn && turn.hold) return; mixing = true; live = false; party = 0; t0 = time = 0; $('say').textContent = ''; queue = []; let last = -1; for (let i = 0; i < 24; i++) { let k; do k = Math.floor(Math.random() * 6); while (k === last || (i && k % 3 === last % 3 && Math.random() < .7)); last = k; push(AX[k % 3], k < 3 ? 1 : -1, Math.random() < .5 ? 1 : -1, 'mix'); } hud(); }
+function undo() { if (mixing || !hist.length || (turn && turn.hold)) return; const [a, l, q] = hist.pop(); push(a, l, -q, 'back'); hud(); }
+function reset() { queue = []; if (turn) turn.p.removeFromParent(); turn = null; drag = null; root.add(core); build(); hist = []; moves = 0; mixing = live = false; t0 = time = party = 0; $('say').textContent = ''; hud(); }
 
-scene.add(new THREE.AmbientLight(0xffffff, 0.55));
-const sun = new THREE.DirectionalLight(0xffffff, 0.9);
-sun.position.set(6, 9, 7); scene.add(sun);
-const fill = new THREE.DirectionalLight(0x6688ff, 0.25);
-fill.position.set(-5,-4,-5); scene.add(fill);
+/* ---------- 音 ---------- */
+let ac, mute = keep.get('cube_mute', '0') === '1'; const tone = (a, b, t, v = .1, d = 0) => { if (!ac || mute) return; const w = ac.currentTime + d, o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(a, w); o.frequency.exponentialRampToValueAtTime(b, w + t); g.gain.setValueAtTime(v, w); g.gain.exponentialRampToValueAtTime(.0004, w + t); o.connect(g).connect(ac.destination); o.start(w); o.stop(w + t + .02); }, click = v => { tone(1500, 500, .025, v); tone(260, 150, .05, v * .8); };
+addEventListener('pointerdown', () => { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) {} }, true);
 
-function resize() {
-  const w = container.clientWidth, h = container.clientHeight;
-  renderer.setSize(w, h);
-  camera.aspect = w / h;
-  camera.updateProjectionMatrix();
+/* ---------- 操作 ----------
+   キューブをなぞると面が指についてくる。外をなぞる(または2本指)と、向きが変わる */
+let face = true, drag = null, spin = V3(0, 0, 0); const fingers = new Map(), ray = new THREE.Raycaster(), V = $('view');
+function mode(f) { face = f; $('mode').textContent = f ? 'キューブをなぞる：面を回す' : 'キューブをなぞる：向きを変える'; $('tip').textContent = f ? 'まわりをなぞると、向きが変わります' : 'どこをなぞっても、向きが変わります'; }
+const scr = v => { const p = v.clone().project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; };
+V.addEventListener('pointerdown', e => { try { V.setPointerCapture(e.pointerId); } catch (_) {} fingers.set(e.pointerId, [e.clientX, e.clientY]); if (fingers.size === 2) { if (turn && turn.hold) ease(turn, 0, 'none'); drag = { orbit:true, id:e.pointerId }; return; } if (fingers.size > 2) return; spin.set(0, 0, 0); drag = { id:e.pointerId, x:e.clientX, y:e.clientY, orbit:true }; V.classList.add('hold'); if (!face || mixing) return;
+  ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), camera); const box = new THREE.Box3(V3(-1.5, -1.5, -1.5), V3(1.5, 1.5, 1.5)), inv = root.matrixWorld.clone().invert(), h = ray.ray.clone().applyMatrix4(inv).intersectBox(box, V3(0, 0, 0)); if (!h) return; const a = h.toArray(), k = [0, 1, 2].sort((i, j) => Math.abs(a[j]) - Math.abs(a[i]))[0]; Object.assign(drag, { orbit:false, h, n:AX[k].clone().multiplyScalar(Math.sign(a[k])), k }); });
+V.addEventListener('pointermove', e => { const o = fingers.get(e.pointerId); if (!o) return; const mx = e.clientX - o[0], my = e.clientY - o[1]; fingers.set(e.pointerId, [e.clientX, e.clientY]); if (!drag) return;
+  if (drag.orbit) { const k = (fingers.size > 1 ? .5 : 1) * 4.6 / Math.min(innerWidth, innerHeight, 800); orbit(mx * k, my * k); spin.set(mx * k, my * k, performance.now()); return; } if (e.pointerId !== drag.id) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.ax) { if (Math.hypot(dx, dy) < 8 || turn || queue.length) return; let best = 0; const w0 = root.localToWorld(drag.h.clone()), s0 = scr(w0); for (let i = 0; i < 3; i++) { if (i === drag.k) continue; const s1 = scr(root.localToWorld(drag.h.clone().addScaledVector(AX[i], .3))), sx = (s1[0] - s0[0]) / .3, sy = (s1[1] - s0[1]) / .3, len = Math.hypot(sx, sy); if (len < 12) continue; const f = Math.abs(dx * sx + dy * sy) / len; if (f > best) { best = f; const c = drag.n.clone().cross(AX[i]), j = 3 - drag.k - i; drag.sg = Math.sign(c.toArray()[j]); drag.ax = AX[j]; drag.sx = sx / len; drag.sy = sy / len; drag.len = len; } } if (!drag.ax) return; drag.x = e.clientX; drag.y = e.clientY; turn = grab(drag.ax, clamp(Math.round(drag.h.dot(drag.ax)), -1, 1)); turn.hold = true; turn.goal = 0; drag.turn = turn; drag.lt = performance.now(); return; }
+  if (drag.turn !== turn || !turn) return; const g = (dx * drag.sx + dy * drag.sy) / drag.len / 1.5 * drag.sg, n = performance.now(), dt = Math.max(1, n - drag.lt) / 1000; turn.vel += ((g - turn.goal) / dt - turn.vel) * .4; turn.goal = g; drag.lt = n; });
+const up = e => { if (!fingers.delete(e.pointerId)) return; if (fingers.size) return; const d = drag; drag = null; V.classList.remove('hold'); if (!d) return; if (d.orbit) { if (performance.now() - spin.z > 60) spin.set(0, 0, 0); return; } if (d.turn && d.turn === turn && turn.hold) { const v = performance.now() - d.lt > 90 ? 0 : turn.vel; let to = Math.round((turn.goal + clamp(v * .13, -.7, .7)) / Q); if (e.type === 'pointercancel') to = 0; ease(turn, to, 'play'); } }; V.addEventListener('pointerup', up); V.addEventListener('pointercancel', up);
+const qx = new THREE.Quaternion(), orbit = (x, y) => { root.quaternion.premultiply(qx.setFromAxisAngle(V3(0, 1, 0), x)).premultiply(qx.setFromAxisAngle(V3(1, 0, 0).applyQuaternion(camera.quaternion), y)).normalize(); };
+addEventListener('keydown', e => { if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(); if (FACE[k] && !mixing) { const [a, l, s] = FACE[k]; push(AX[a], l, e.shiftKey ? -s : s, 'play'); } else if (k === 'z' || k === 'backspace') undo(); else if (k.startsWith('arrow')) { e.preventDefault(); orbit(k === 'arrowleft' ? -.35 : k === 'arrowright' ? .35 : 0, k === 'arrowup' ? -.35 : k === 'arrowdown' ? .35 : 0); } });
+$('mode').onclick = () => mode(!face); $('undo').onclick = undo; $('mix').onclick = mix; $('reset').onclick = reset; const showSnd = () => { $('snd').textContent = mute ? '音なし' : '音 ♪'; }; $('snd').onclick = () => { mute = !mute; keep.set('cube_mute', mute ? '1' : '0'); showSnd(); }; showSnd();
+
+/* ---------- 毎フレーム ---------- */
+function step(dt) {
+  if (!turn && queue.length) { const [a, l, to, k] = queue.shift(); turn = grab(a, l); ease(turn, to, k); }
+  if (turn) { const t = turn; if (t.hold) t.a += (t.goal - t.a) * damp(dt, 38); else { t.t += dt; const x = clamp(t.t / t.dur, 0, 1), k = 1 - x, s = t.kind === 'mix' ? x : 1 - k * k * k; t.a = t.from + (t.to * Q - t.from) * s; } t.p.quaternion.setFromAxisAngle(t.ax, t.a); if (!t.hold && t.t >= t.dur) drop(t); }
+  if (!drag && (spin.x || spin.y)) { orbit(spin.x * dt * 60, spin.y * dt * 60); const k = Math.exp(-dt * 4.5); spin.x *= k; spin.y *= k; if (Math.hypot(spin.x, spin.y) < 2e-4) spin.set(0, 0, 0); }
+  if (party > 0) { party = Math.max(0, party - dt); const x = 1 - party / 1.8; root.position.y = Math.sin(x * PI) * .5; orbit(dt * 7 * Math.sin(x * PI), 0); } else root.position.y = 0;
+  if (t0) time = (performance.now() - t0) / 1000; const t = fmt(time); if ($('tm').textContent !== t) $('tm').textContent = t;
 }
-resize();
-window.addEventListener('resize', resize);
-
-// Face color order: 0=U(white) 1=D(yellow) 2=F(red) 3=B(orange) 4=R(blue) 5=L(green)
-const FACE_HEX = [0xfafafa, 0xf5c518, 0xe03030, 0xff6b1a, 0x1a6ee6, 0x22aa22];
-const INNER    = 0x101018;
-const GAP = 1.06, CS = 0.47;
-
-let S; // logical state S[face][row][col]
-function freshState() {
-  S = Array.from({length:6}, (_,f) =>
-    Array.from({length:3}, () => Array(3).fill(f))
-  );
-}
-
-let cubieGrid, cubieGroup;
-let meshToIdx = new Map(); // mesh → [ix,iy,iz]
-
-function buildGrid() {
-  if (cubieGroup) scene.remove(cubieGroup);
-  cubieGroup = new THREE.Group();
-  cubieGrid  = [];
-  meshToIdx  = new Map();
-  for (let ix=0;ix<3;ix++) {
-    cubieGrid.push([]);
-    for (let iy=0;iy<3;iy++) {
-      cubieGrid[ix].push([]);
-      for (let iz=0;iz<3;iz++) {
-        if (ix===1&&iy===1&&iz===1) { cubieGrid[ix][iy].push(null); continue; }
-        const mats = Array.from({length:6},()=>new THREE.MeshLambertMaterial({color:INNER}));
-        const mesh = new THREE.Mesh(new THREE.BoxGeometry(CS*2,CS*2,CS*2), mats);
-        mesh.position.set((ix-1)*GAP,(iy-1)*GAP,(iz-1)*GAP);
-        cubieGroup.add(mesh);
-        cubieGrid[ix][iy].push(mesh);
-        meshToIdx.set(mesh, [ix,iy,iz]);
-      }
-    }
-  }
-  scene.add(cubieGroup);
-}
-
-function paintFromState() {
-  for (let ix=0;ix<3;ix++) for (let iy=0;iy<3;iy++) for (let iz=0;iz<3;iz++) {
-    const m = cubieGrid[ix][iy][iz]; if (!m) continue;
-    const mt = m.material;
-    for (let s=0;s<6;s++) mt[s].color.setHex(INNER);
-    if (ix===2) mt[0].color.setHex(FACE_HEX[S[4][2-iy][2-iz]]);
-    if (ix===0) mt[1].color.setHex(FACE_HEX[S[5][2-iy][iz]]);
-    if (iy===2) mt[2].color.setHex(FACE_HEX[S[0][iz][ix]]);
-    if (iy===0) mt[3].color.setHex(FACE_HEX[S[1][2-iz][ix]]);
-    if (iz===2) mt[4].color.setHex(FACE_HEX[S[2][2-iy][ix]]);
-    if (iz===0) mt[5].color.setHex(FACE_HEX[S[3][2-iy][2-ix]]);
-  }
-}
-
-// ═══════════════════════════════════════════════
-//  LOGICAL MOVES
-// ═══════════════════════════════════════════════
-// Note: paintFromState uses a coordinate system where CW visually = CCW mathematically,
-// so the formulas are intentionally swapped vs standard matrix rotation.
-function rotFaceCW(f)  { const s=S[f],t=s.map(r=>[...r]); for(let r=0;r<3;r++) for(let c=0;c<3;c++) s[r][c]=t[c][2-r]; }
-function rotFaceCCW(f) { const s=S[f],t=s.map(r=>[...r]); for(let r=0;r<3;r++) for(let c=0;c<3;c++) s[r][c]=t[2-c][r]; }
-
-function cycle4(strips, dir) {
-  const vals = strips.map(strip=>strip.map(([f,r,c])=>S[f][r][c]));
-  const order = dir===1 ? [3,0,1,2] : [1,2,3,0];
-  for (let k=0;k<4;k++) for (let i=0;i<3;i++)
-    S[strips[k][i][0]][strips[k][i][1]][strips[k][i][2]] = vals[order[k]][i];
-}
-
-// Strips derived rigorously from paintFromState + rotateIdx + rotation matrices.
-// Each strip is 3 [face,row,col] triples. cycle4 CW: strip[k] ← strip[k-1].
-function applyLogical(face, dir) {
-  const mv = {
-    U:()=>{ dir===1?rotFaceCW(0):rotFaceCCW(0);
-      cycle4([[[5,0,0],[3,0,2],[5,0,1]],
-              [[2,0,0],[5,0,2],[2,0,1]],
-              [[4,0,0],[2,0,2],[4,0,1]],
-              [[3,0,0],[4,0,2],[3,0,1]]],dir); },
-    D:()=>{ dir===1?rotFaceCW(1):rotFaceCCW(1);
-      cycle4([[[5,2,0],[3,2,2],[5,2,1]],
-              [[3,2,0],[4,2,2],[3,2,1]],
-              [[4,2,0],[2,2,2],[4,2,1]],
-              [[2,2,0],[5,2,2],[2,2,1]]],dir); },
-    F:()=>{ dir===1?rotFaceCW(2):rotFaceCCW(2);
-      cycle4([[[5,2,2],[1,0,0],[5,1,2]],
-              [[1,0,2],[4,2,0],[1,0,1]],
-              [[4,0,0],[0,2,2],[4,1,0]],
-              [[0,2,0],[5,0,2],[0,2,1]]],dir); },
-    B:()=>{ dir===1?rotFaceCW(3):rotFaceCCW(3);
-      cycle4([[[5,2,0],[1,2,0],[5,1,0]],
-              [[0,0,0],[5,0,0],[0,0,1]],
-              [[4,0,2],[0,0,2],[4,1,2]],
-              [[1,2,2],[4,2,2],[1,2,1]]],dir); },
-    R:()=>{ dir===1?rotFaceCW(4):rotFaceCCW(4);
-      cycle4([[[1,2,2],[3,2,0],[1,1,2]],
-              [[3,0,0],[0,0,2],[3,1,0]],
-              [[0,2,2],[2,0,2],[0,1,2]],
-              [[2,2,2],[1,0,2],[2,1,2]]],dir); },
-    L:()=>{ dir===1?rotFaceCW(5):rotFaceCCW(5);
-      cycle4([[[1,2,0],[3,2,2],[1,1,0]],
-              [[2,2,0],[1,0,0],[2,1,0]],
-              [[0,2,0],[2,0,0],[0,1,0]],
-              [[3,0,2],[0,0,0],[3,1,2]]],dir); },
-    // Middle slices (no own face — only the 4-way cycle, no rotFaceCW call)
-    M:()=>{ cycle4([[[1,2,1],[3,2,1],[1,1,1]],
-              [[3,0,1],[0,0,1],[3,1,1]],
-              [[0,2,1],[2,0,1],[0,1,1]],
-              [[2,2,1],[1,0,1],[2,1,1]]],dir); },
-    E:()=>{ cycle4([[[5,1,0],[3,1,2],[5,1,1]],
-              [[2,1,0],[5,1,2],[2,1,1]],
-              [[4,1,0],[2,1,2],[4,1,1]],
-              [[3,1,0],[4,1,2],[3,1,1]]],dir); },
-    S:()=>{ cycle4([[[5,2,1],[1,1,0],[5,1,1]],
-              [[1,1,2],[4,2,1],[1,1,1]],
-              [[4,0,1],[0,1,2],[4,1,1]],
-              [[0,1,0],[5,0,1],[0,1,1]]],dir); },
-  };
-  mv[face]();
-}
-
-// ═══════════════════════════════════════════════
-//  ANIMATION QUEUE
-// ═══════════════════════════════════════════════
-let queue=[], busy=false, moveCount=0;
-let moveHistory = []; // {face,dir} of every executed move (for undo)
-
-function move(face, dir, silent=false, recordHistory=true) {
-  queue.push({face,dir,silent,recordHistory});
-  if (!busy) pump();
-}
-
-function pump() {
-  if (!queue.length) { busy=false; return; }
-  busy=true;
-  const {face,dir,silent,recordHistory}=queue.shift();
-  animateSlice(face, dir, ()=>{
-    applyLogical(face, dir);
-    paintFromState();
-    if (!silent) { moveCount++; document.getElementById('move-count').textContent=moveCount+' 手'; }
-    if (recordHistory) {
-      moveHistory.push({face,dir});
-      updateUndoButton();
-    }
-    pump();
-  });
-}
-
-function undoMove() {
-  if (moveHistory.length === 0) return;
-  const last = moveHistory.pop();
-  // Reverse: same face, opposite dir. Don't re-record (avoid pushing the undo back onto history).
-  queue.push({face:last.face, dir:-last.dir, silent:false, recordHistory:false});
-  if (!busy) pump();
-  updateUndoButton();
-}
-
-function updateUndoButton() {
-  const btn = document.getElementById('undo-btn');
-  if (!btn) return;
-  btn.disabled = moveHistory.length === 0;
-}
-
-const SLICE_FILT = {
-  U:(ix,iy,iz)=>iy===2, D:(ix,iy,iz)=>iy===0,
-  F:(ix,iy,iz)=>iz===2, B:(ix,iy,iz)=>iz===0,
-  R:(ix,iy,iz)=>ix===2, L:(ix,iy,iz)=>ix===0,
-  M:(ix,iy,iz)=>ix===1, E:(ix,iy,iz)=>iy===1, S:(ix,iy,iz)=>iz===1,
-};
-const SLICE_AXIS = {
-  U:new THREE.Vector3(0,1,0),  D:new THREE.Vector3(0,-1,0),
-  F:new THREE.Vector3(0,0,1),  B:new THREE.Vector3(0,0,-1),
-  R:new THREE.Vector3(1,0,0),  L:new THREE.Vector3(-1,0,0),
-  M:new THREE.Vector3(1,0,0),  E:new THREE.Vector3(0,1,0),  S:new THREE.Vector3(0,0,1),
-};
-
-// Rotate grid index [ix,iy,iz] (0-2, center=1) around a face axis by 90°*dir.
-function rotateIdx(ix, iy, iz, face, dir) {
-  let x=ix-1, y=iy-1, z=iz-1, nx=x, ny=y, nz=z;
-  if (face==='U') { nx=dir>0? z:-z; nz=dir>0?-x: x; }
-  if (face==='D') { nx=dir>0?-z: z; nz=dir>0? x:-x; }
-  if (face==='F') { nx=dir>0?-y: y; ny=dir>0? x:-x; }
-  if (face==='B') { nx=dir>0? y:-y; ny=dir>0?-x: x; }
-  if (face==='R') { ny=dir>0?-z: z; nz=dir>0? y:-y; }
-  if (face==='L') { ny=dir>0? z:-z; nz=dir>0?-y: y; }
-  if (face==='M') { ny=dir>0?-z: z; nz=dir>0? y:-y; } // same axis convention as R
-  if (face==='E') { nx=dir>0? z:-z; nz=dir>0?-x: x; } // same axis convention as U
-  if (face==='S') { nx=dir>0?-y: y; ny=dir>0? x:-x; } // same axis convention as F
-  return [nx+1, ny+1, nz+1];
-}
-
-function animateSlice(face, dir, done) {
-  const filt=SLICE_FILT[face], axis=SLICE_AXIS[face];
-
-  // Collect slice cubies with their current grid positions
-  const sliceCubies=[];
-  for(let ix=0;ix<3;ix++) for(let iy=0;iy<3;iy++) for(let iz=0;iz<3;iz++)
-    if(filt(ix,iy,iz)&&cubieGrid[ix][iy][iz])
-      sliceCubies.push({mesh:cubieGrid[ix][iy][iz], ix, iy, iz});
-
-  const pivot=new THREE.Group();
-  scene.add(pivot);
-  sliceCubies.forEach(({mesh})=>{cubieGroup.remove(mesh);pivot.add(mesh);});
-
-  const target=dir*Math.PI/2, dur=160, t0=performance.now();
-  (function tick(now){
-    const p=Math.min((now-t0)/dur,1);
-    const e=p<.5?2*p*p:-1+(4-2*p)*p;
-    pivot.setRotationFromAxisAngle(axis,target*e);
-    renderer.render(scene,camera);
-    if(p<1){requestAnimationFrame(tick);return;}
-
-    // Build new grid: non-slice cubies stay
-    const newGrid=Array.from({length:3},()=>Array.from({length:3},()=>Array(3).fill(null)));
-    for(let ix=0;ix<3;ix++) for(let iy=0;iy<3;iy++) for(let iz=0;iz<3;iz++)
-      if(!filt(ix,iy,iz)) newGrid[ix][iy][iz]=cubieGrid[ix][iy][iz];
-
-    // Snap slice cubies using mathematically computed new positions
-    sliceCubies.forEach(({mesh, ix, iy, iz})=>{
-      pivot.remove(mesh);
-      cubieGroup.add(mesh);
-      const [nix,niy,niz]=rotateIdx(ix,iy,iz,face,dir);
-      mesh.position.set((nix-1)*GAP,(niy-1)*GAP,(niz-1)*GAP);
-      mesh.quaternion.set(0,0,0,1);
-      newGrid[nix][niy][niz]=mesh;
-      meshToIdx.set(mesh,[nix,niy,niz]);
-    });
-
-    cubieGrid=newGrid;
-    scene.remove(pivot);
-    done();
-  })(t0);
-}
-
-// ═══════════════════════════════════════════════
-//  SWIPE → FACE MOVE LOGIC
-// ═══════════════════════════════════════════════
-// Strategy:
-//  1. Raycast to find hit cubie and which BoxGeometry face was hit (faceIndex/2)
-//  2. Determine the face normal in world space → which cube-face (U/D/F/B/R/L)
-//  3. Project swipe direction onto the hit face's tangent plane
-//  4. Determine which slice the cubie belongs to (row/col) and which face to turn + direction
-
-const raycaster = new THREE.Raycaster();
-
-// Convert screen pos to NDC
-function toNDC(cx, cy) {
-  const rect = renderer.domElement.getBoundingClientRect();
-  return new THREE.Vector2(
-    ((cx - rect.left) / rect.width)  * 2 - 1,
-   -((cy - rect.top)  / rect.height) * 2 + 1
-  );
-}
-
-// Get all cubie meshes as flat array
-function allMeshes() {
-  const out=[];
-  for(let ix=0;ix<3;ix++) for(let iy=0;iy<3;iy++) for(let iz=0;iz<3;iz++)
-    if(cubieGrid[ix][iy][iz]) out.push(cubieGrid[ix][iy][iz]);
-  return out;
-}
-
-// BoxGeometry face index → outward normal (local = world since no rotation)
-// Three.js BoxGeometry face order per material index:
-//   0=+X, 1=-X, 2=+Y, 3=-Y, 4=+Z, 5=-Z
-const BOX_NORMALS = [
-  new THREE.Vector3( 1, 0, 0),
-  new THREE.Vector3(-1, 0, 0),
-  new THREE.Vector3( 0, 1, 0),
-  new THREE.Vector3( 0,-1, 0),
-  new THREE.Vector3( 0, 0, 1),
-  new THREE.Vector3( 0, 0,-1),
-];
-
-// face normal → cube face name
-function normalToFaceName(n) {
-  // largest absolute component wins
-  const ax=Math.abs(n.x),ay=Math.abs(n.y),az=Math.abs(n.z);
-  if(ax>=ay&&ax>=az) return n.x>0?'R':'L';
-  if(ay>=ax&&ay>=az) return n.y>0?'U':'D';
-  return n.z>0?'F':'B';
-}
-
-// swipeToMove: given touched face, cubie grid index, and screen swipe delta,
-// returns {face, dir} for the slice move.
-//
-// Table derived via cross-product:  rotation_axis = cross(face_normal, swipe_world_dir)
-// then verified with Three.js rotation matrices.
-//
-// SWIPE_TABLE[faceName][worldSwipeAxis] = { sc: 'ix'|'iy'|'iz', slices: {0:[face,dir], 2:[face,dir]} }
-// sc = which grid coordinate of the touched cubie selects the slice.
-// slices[0] = when that coord is 0, slices[2] = when coord is 2.
-// Positive swipe sign is assumed; negative swipe reverses dir.
-const SWIPE_TABLE = {
-  U: {
-    x: { sc:'iz', slices:{ 0:['B',+1], 1:['S',-1], 2:['F',-1] } },
-    z: { sc:'ix', slices:{ 0:['L',-1], 1:['M',+1], 2:['R',+1] } },
-  },
-  D: {
-    x: { sc:'iz', slices:{ 0:['B',-1], 1:['S',+1], 2:['F',+1] } },
-    z: { sc:'ix', slices:{ 0:['L',+1], 1:['M',-1], 2:['R',-1] } },
-  },
-  F: {
-    x: { sc:'iy', slices:{ 0:['D',-1], 1:['E',+1], 2:['U',+1] } },
-    y: { sc:'ix', slices:{ 0:['L',+1], 1:['M',-1], 2:['R',-1] } },
-  },
-  B: {
-    x: { sc:'iy', slices:{ 0:['D',+1], 1:['E',-1], 2:['U',-1] } },
-    y: { sc:'ix', slices:{ 0:['L',-1], 1:['M',+1], 2:['R',+1] } },
-  },
-  R: {
-    z: { sc:'iy', slices:{ 0:['D',+1], 1:['E',-1], 2:['U',-1] } },
-    y: { sc:'iz', slices:{ 0:['B',-1], 1:['S',+1], 2:['F',+1] } },
-  },
-  L: {
-    z: { sc:'iy', slices:{ 0:['D',-1], 1:['E',+1], 2:['U',+1] } },
-    y: { sc:'iz', slices:{ 0:['B',+1], 1:['S',-1], 2:['F',-1] } },
-  },
-};
-
-function swipeToMove(faceName, idx, dx, dy) {
-  const [ix,iy,iz] = idx;
-
-  // Convert screen swipe to world-space vector using camera orientation
-  const camRight = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0).normalize();
-  const camUp    = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1).normalize();
-  const swipe = new THREE.Vector3()
-    .addScaledVector(camRight,  dx)
-    .addScaledVector(camUp,    -dy); // screen y is inverted in WebGL
-
-  // Project out the face normal so swipe is tangent to the face
-  const faceNormMap = { R:0, L:1, U:2, D:3, F:4, B:5 };
-  const faceNorm = BOX_NORMALS[faceNormMap[faceName]];
-  const proj = swipe.clone().addScaledVector(faceNorm, -swipe.dot(faceNorm));
-
-  // Find dominant world axis of the projected swipe
-  const ax=Math.abs(proj.x), ay=Math.abs(proj.y), az=Math.abs(proj.z);
-  let swipeAxis, swipeSign;
-  if(ax>=ay && ax>=az)      { swipeAxis='x'; swipeSign=proj.x>0?1:-1; }
-  else if(ay>=ax && ay>=az) { swipeAxis='y'; swipeSign=proj.y>0?1:-1; }
-  else                       { swipeAxis='z'; swipeSign=proj.z>0?1:-1; }
-
-  const entry = SWIPE_TABLE[faceName]?.[swipeAxis];
-  if (!entry) return null;
-
-  // Read the grid coordinate that selects the slice
-  const coord = { ix, iy, iz }[entry.sc];
-  const sliceDef = entry.slices[coord]; // [face, baseDir]
-  if (!sliceDef) return null; // middle slice — skip
-
-  const [sliceFace, baseDir] = sliceDef;
-  return { face: sliceFace, dir: baseDir * swipeSign };
-}
-
-// ═══════════════════════════════════════════════
-//  SWIPE DIRECTION ARROWS
-// ═══════════════════════════════════════════════
-const arrowLayer = document.getElementById('arrow-layer');
-const WORLD_AXIS_VEC = {
-  x: new THREE.Vector3(1,0,0),
-  y: new THREE.Vector3(0,1,0),
-  z: new THREE.Vector3(0,0,1),
-};
-
-function clearArrows() {
-  arrowLayer.innerHTML = '';
-}
-
-// Show 4 arrows (2 valid swipe axes × 2 directions) radiating from the touch point.
-// Also stores the candidate directions+moves in `activeArrows` so swipeToMove can pick
-// the closest-matching arrow instead of re-deriving the axis (avoids degenerate-projection bugs).
-let activeArrows = []; // [{screenDX, screenDY, face, dir}]
-
-function showArrows(faceName, idx, screenX, screenY) {
-  clearArrows();
-  activeArrows = [];
-  const [ix,iy,iz] = idx;
-  const table = SWIPE_TABLE[faceName];
-  if (!table) return;
-
-  const rect = renderer.domElement.getBoundingClientRect();
-  const originX = screenX - rect.left;
-  const originY = screenY - rect.top;
-
-  const ARROW_LEN = 46;
-
-  for (const axis of Object.keys(table)) {
-    const entry = table[axis];
-    const coord = { ix, iy, iz }[entry.sc];
-    const sliceDef = entry.slices[coord];
-    if (!sliceDef) continue; // no entry for this coord — skip
-    const [sliceFace, baseDir] = sliceDef;
-
-    // World direction for this axis
-    const worldDir = WORLD_AXIS_VEC[axis];
-
-    // Project world direction to screen space (camera right/up basis)
-    const camRight = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0).normalize();
-    const camUp    = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1).normalize();
-    const screenDX = worldDir.dot(camRight);
-    const screenDY = -worldDir.dot(camUp); // screen y inverted
-
-    const len = Math.sqrt(screenDX*screenDX + screenDY*screenDY);
-    if (len < 0.15) continue; // axis too edge-on to screen — not swipeable, skip
-    const ndx = screenDX/len, ndy = screenDY/len;
-
-    // Draw both + and - directions along this axis, and record each as a candidate.
-    // sign=+1 along (ndx,ndy) corresponds to swipeSign=+1 on this world axis → dir = baseDir*+1
-    // sign=-1 corresponds to swipeSign=-1 → dir = baseDir*-1
-    for (const sign of [1, -1]) {
-      drawArrow(originX, originY, ndx*sign, ndy*sign, ARROW_LEN);
-      activeArrows.push({ dx: ndx*sign, dy: ndy*sign, face: sliceFace, dir: baseDir*sign });
-    }
-  }
-}
-
-// Pick the candidate arrow whose direction best matches the actual swipe (dx,dy).
-function matchArrow(dx, dy) {
-  if (!activeArrows.length) return null;
-  const len = Math.sqrt(dx*dx+dy*dy);
-  if (len < 0.001) return null;
-  const ndx = dx/len, ndy = dy/len;
-  let best = null, bestDot = -Infinity;
-  for (const a of activeArrows) {
-    const d = a.dx*ndx + a.dy*ndy;
-    if (d > bestDot) { bestDot = d; best = a; }
-  }
-  if (!best || bestDot < 0.3) return null; // swipe too ambiguous / perpendicular to all arrows
-  return { face: best.face, dir: best.dir };
-}
-
-function drawArrow(ox, oy, dx, dy, len) {
-  const innerR = 30; // gap from touch point
-  const x1 = ox + dx*innerR, y1 = oy + dy*innerR;
-  const x2 = ox + dx*(innerR+len), y2 = oy + dy*(innerR+len);
-
-  const svgNS = 'http://www.w3.org/2000/svg';
-  const line = document.createElementNS(svgNS, 'line');
-  line.setAttribute('x1', x1); line.setAttribute('y1', y1);
-  line.setAttribute('x2', x2); line.setAttribute('y2', y2);
-  line.setAttribute('class', 'swipe-arrow show');
-  arrowLayer.appendChild(line);
-
-  // Arrowhead as a small triangle at (x2,y2) pointing in (dx,dy)
-  const headLen = 11, headW = 7;
-  const perpX = -dy, perpY = dx;
-  const tipX = x2 + dx*headLen*0.4, tipY = y2 + dy*headLen*0.4;
-  const baseX = x2 - dx*headLen*0.6, baseY = y2 - dy*headLen*0.6;
-  const p1x = baseX + perpX*headW, p1y = baseY + perpY*headW;
-  const p2x = baseX - perpX*headW, p2y = baseY - perpY*headW;
-
-  const tri = document.createElementNS(svgNS, 'polygon');
-  tri.setAttribute('points', `${tipX},${tipY} ${p1x},${p1y} ${p2x},${p2y}`);
-  tri.setAttribute('class', 'swipe-arrowhead show');
-  arrowLayer.appendChild(tri);
-}
-
-
-let locked = false; // true = swipe moves cube faces; false = swipe rotates camera
-
-function toggleLock() {
-  locked = !locked;
-  const btn   = document.getElementById('lock-btn');
-  const label = document.getElementById('lock-label');
-  if (locked) {
-    btn.classList.add('locked');
-    btn.querySelector('.icon').textContent = '🔒';
-    label.textContent = '固定ON';
-    hintEl.textContent = 'マスをタッチ→矢印の方向になぞって回転';
-    hintEl.classList.add('active');
-  } else {
-    btn.classList.remove('locked');
-    btn.querySelector('.icon').textContent = '🔓';
-    label.textContent = '固定OFF';
-    hintEl.textContent = 'ドラッグで視点回転';
-    hintEl.classList.remove('active');
-  }
-}
-
-// Pointer state
-let pointerDown  = false;
-let startX=0, startY=0;
-let lastX=0,  lastY=0;
-let hitMesh=null, hitFaceIdx=0;
-const SWIPE_THRESHOLD = 12; // px before we commit to a swipe/rotate
-let committed = false; // have we started acting on this gesture?
-
-// Camera orbit state — true arcball/trackball. Both drag axes rotate around the
-// camera's OWN current local axes (not a fixed world Y), so there's no preferred
-// "up" direction and no flip/reversal no matter how the cube has been spun.
-const CAMR=11;
-const camQuat = new THREE.Quaternion();
-function camUpdate(){
-  const offset = new THREE.Vector3(0,0,CAMR).applyQuaternion(camQuat);
-  camera.position.copy(offset);
-  camera.quaternion.copy(camQuat);
-  camera.updateMatrixWorld();
-}
-// Initialize with the same default viewing angle as before (theta=0.55, phi=0.85)
-camQuat.setFromEuler(new THREE.Euler(0.85 - Math.PI/2, 0.55, 0, 'YXZ'));
-camUpdate();
-
-function getPointer(e) {
-  if (e.touches) return {x:e.touches[0].clientX, y:e.touches[0].clientY};
-  return {x:e.clientX, y:e.clientY};
-}
-
-function onPointerDown(e) {
-  const {x,y} = getPointer(e);
-  startX=lastX=x; startY=lastY=y;
-  pointerDown=true; committed=false; hitMesh=null;
-
-  if (locked) {
-    // Raycast to find which cubie face was touched
-    const ndc = toNDC(x,y);
-    raycaster.setFromCamera(ndc, camera);
-    const hits = raycaster.intersectObjects(allMeshes(), false);
-    if (hits.length) {
-      hitMesh     = hits[0].object;
-      hitFaceIdx  = Math.floor(hits[0].faceIndex / 2); // BoxGeometry: 2 tris per face
-      // show ring
-      const rect = renderer.domElement.getBoundingClientRect();
-      ringEl.style.left = (x - rect.left) + 'px';
-      ringEl.style.top  = (y - rect.top)  + 'px';
-      ringEl.classList.add('show');
-
-      const idx = meshToIdx.get(hitMesh);
-      const faceName = normalToFaceName(BOX_NORMALS[hitFaceIdx]);
-      if (idx) showArrows(faceName, idx, x, y);
-    }
-  }
-}
-
-function onPointerMove(e) {
-  if (!pointerDown) return;
-  const {x,y} = getPointer(e);
-  const dx = x - startX, dy = y - startY;
-  const dist = Math.sqrt(dx*dx+dy*dy);
-
-  if (!committed && dist < SWIPE_THRESHOLD) { lastX=x; lastY=y; return; }
-  committed = true;
-  ringEl.classList.remove('show');
-  clearArrows();
-
-  if (locked && hitMesh) {
-    // Only fire the move once per gesture (on first threshold cross)
-    // We'll fire immediately on commit, then block
-    if (dist >= SWIPE_THRESHOLD && !hitMesh._swipeFired) {
-      hitMesh._swipeFired = true;
-      const result = matchArrow(dx, dy);
-      if (result && !busy) move(result.face, result.dir);
-    }
-  } else if (!locked) {
-    // orbit camera — true arcball: rotate around the camera's OWN current right/up axes,
-    // so dragging always feels consistent regardless of how the cube has been spun.
-    const ddx = x - lastX, ddy = y - lastY;
-    const ROTATE_SPEED = 0.007;
-    const camRightAxis = new THREE.Vector3(1,0,0).applyQuaternion(camQuat);
-    const camUpAxis    = new THREE.Vector3(0,1,0).applyQuaternion(camQuat);
-    const yawQ   = new THREE.Quaternion().setFromAxisAngle(camUpAxis,    -ddx*ROTATE_SPEED);
-    const pitchQ = new THREE.Quaternion().setFromAxisAngle(camRightAxis, -ddy*ROTATE_SPEED);
-    camQuat.premultiply(yawQ).premultiply(pitchQ);
-    camQuat.normalize();
-    camUpdate();
-  }
-  lastX=x; lastY=y;
-}
-
-function onPointerUp() {
-  if (hitMesh) hitMesh._swipeFired = false;
-  pointerDown=false; committed=false; hitMesh=null;
-  ringEl.classList.remove('show');
-  clearArrows();
-  activeArrows = [];
-}
-
-// Attach events
-const el = renderer.domElement;
-el.addEventListener('mousedown',  onPointerDown);
-el.addEventListener('touchstart', onPointerDown, {passive:true});
-window.addEventListener('mousemove',  onPointerMove);
-window.addEventListener('touchmove',  e=>{ onPointerMove(e); if(locked) e.preventDefault(); }, {passive:false});
-window.addEventListener('mouseup',  onPointerUp);
-window.addEventListener('touchend', onPointerUp);
-
-// ═══════════════════════════════════════════════
-//  SHUFFLE / RESET
-// ═══════════════════════════════════════════════
-const FACES = ['U','D','F','B','R','L'];
-function doShuffle() {
-  for(let i=0;i<22;i++) move(FACES[Math.floor(Math.random()*6)],Math.random()<.5?1:-1,true,false);
-  const iv=setInterval(()=>{
-    if(!busy&&!queue.length){
-      moveCount=0;
-      document.getElementById('move-count').textContent='0 手';
-      moveHistory=[];
-      updateUndoButton();
-      clearInterval(iv);
-    }
-  },50);
-}
-function doReset() {
-  queue=[]; busy=false; moveCount=0;
-  document.getElementById('move-count').textContent='0 手';
-  moveHistory=[];
-  updateUndoButton();
-  freshState(); buildGrid(); paintFromState();
-}
-
-// ═══════════════════════════════════════════════
-//  RENDER LOOP
-// ═══════════════════════════════════════════════
-(function loop(){ requestAnimationFrame(loop); if(!busy) renderer.render(scene,camera); })();
-
-freshState(); buildGrid(); paintFromState();
+function size() { const a = innerWidth / innerHeight, t = Math.tan(PI / 12), d = Math.max(3.3 / t, 2.75 / (t * a)); camera.aspect = a; R.setSize(innerWidth, innerHeight); camera.position.set(0, Math.sin(.3) * d, Math.cos(.3) * d); camera.lookAt(0, a < 1 ? 0 : -.15, 0); camera.updateProjectionMatrix(); } addEventListener('resize', size); size();
+root.rotation.set(.22, -.62, 0); build(); mode(true); hud(); let last = performance.now(); R.setAnimationLoop(() => { const n = performance.now(); step(Math.min(.05, (n - last) / 1000)); last = n; R.render(scene, camera); });
+R.domElement.addEventListener('webglcontextlost', () => { let p = 0; try { p = +sessionStorage.cube_re || 0; sessionStorage.cube_re = Date.now(); } catch (e) {} if (Date.now() - p > 60000) location.reload(); });
+window.OK3 = true; window.G3 = { solved, scr, root, V3, push, get S() { return { moves, mixing, live, turn:!!turn, q:queue.length, n:cubes.length, hist:hist.length }; } };
+} catch (e) { console.warn(e); fail(); }
 </script>
 </body>
 </html>
