@@ -4,8 +4,6 @@
 
 https://blue18black.github.io/Rubik-s-Cube/
 
-https://github.com/blue18black/Rubik-s-Cube
-
 なぞると面が指についてきて、離すとカチッとはまるルービックキューブです。`index.html` を開くだけで遊べます（3Dの部品を読み込むため、初めて開くときはネットが必要です）。
 
 - キューブをなぞる：面を回す
