@@ -28,7 +28,7 @@ button:disabled{opacity:.45;cursor:default}button:focus-visible{outline:3px soli
 <div id="view"></div>
 <div id="top"><div>手数<b id="mv">0</b></div><div>時間<b id="tm">00:00</b></div><div>最短時間<b id="bt">--:--</b></div></div>
 <div id="say" role="status"></div>
-<div id="bar"><div id="tip"></div><button id="mode"></button><button id="undo">戻る</button><button id="mix">シャッフル</button><button id="reset">リセット</button><button id="snd">音 ♪</button></div>
+<div id="bar"><div id="tip"></div><button id="mode"></button><button id="undo">戻る</button><button id="mix">シャッフル</button><button id="reset">リセット</button></div>
 <script>const fail = () => { if (!window.OK3) document.getElementById('say').textContent = '3Dを読み込めませんでした。ネットにつないで開き直してください'; }; setTimeout(fail, 12000);</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module" onerror="fail()">
@@ -61,10 +61,10 @@ function solved() { const f = {}; for (const g of cubes) for (const [i, n] of g.
 let turn = null, queue = [], hist = [], moves = 0, live = false, t0 = 0, time = 0, party = 0, mixing = false;
 function grab(ax, layer) { const p = new THREE.Group(); root.add(p); const l = cubes.filter(g => Math.round(g.position.dot(ax)) === layer); l.forEach(g => p.add(g)); if (layer === 0) p.add(core); return { ax, layer, p, a:0, to:0, l, vel:0 }; }
 function ease(t, to, kind) { t.kind = kind; t.to = to; t.hold = false; t.from = t.a; t.t = 0; t.dur = kind === 'mix' ? .075 : clamp(Math.abs(to * Q - t.a) / 9, .1, .24); }
-function drop(t) { t.p.quaternion.setFromAxisAngle(t.ax, t.to * Q); t.p.updateMatrix(); t.l.forEach(g => { g.applyMatrix4(t.p.matrix); root.add(g); settle(g); }); if (t.layer === 0) root.add(core); t.p.removeFromParent(); turn = null; const q = ((t.to % 4) + 4) % 4; click(t.kind === 'mix' ? .05 : .13);
+function drop(t) { t.p.quaternion.setFromAxisAngle(t.ax, t.to * Q); t.p.updateMatrix(); t.l.forEach(g => { g.applyMatrix4(t.p.matrix); root.add(g); settle(g); }); if (t.layer === 0) root.add(core); t.p.removeFromParent(); turn = null; const q = ((t.to % 4) + 4) % 4;
   if (t.kind === 'play' && q) { hist.push([t.ax, t.layer, t.to]); moves++; if (live && !t0) t0 = performance.now(); } if (t.kind === 'back') moves = Math.max(0, moves - 1);
   if (t.kind === 'mix' && !queue.length) { mixing = false; hist = []; moves = 0; live = !solved(); t0 = time = 0; $('say').textContent = ''; }
-  if (live && !mixing && solved()) { live = false; time = t0 ? (performance.now() - t0) / 1000 : 0; t0 = 0; const b = +keep.get('cube_best', 0), rec = !b || time < b; if (rec) keep.set('cube_best', time); party = 1.8; hist = []; $('say').textContent = `そろった！　${moves}手・${fmt(time)}${rec ? '　最短記録！' : ''}`; [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, f, .3, .08, i * .09)); } hud(); }
+  if (live && !mixing && solved()) { live = false; time = t0 ? (performance.now() - t0) / 1000 : 0; t0 = 0; const b = +keep.get('cube_best', 0), rec = !b || time < b; if (rec) keep.set('cube_best', time); party = 1.8; hist = []; $('say').textContent = `そろった！　${moves}手・${fmt(time)}${rec ? '　最短記録！' : ''}`; } hud(); }
 const fmt = s => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 function hud() { $('mv').textContent = moves; $('undo').disabled = !hist.length || mixing; const b = +keep.get('cube_best', 0); $('bt').textContent = b ? fmt(b) : '--:--'; }
 const AX = [V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1)], FACE = { u:[1, 1, -1], d:[1, -1, 1], r:[0, 1, -1], l:[0, -1, 1], f:[2, 1, -1], b:[2, -1, 1], m:[0, 0, 1], e:[1, 0, 1], s:[2, 0, -1] };
@@ -73,9 +73,6 @@ function mix() { if (mixing || turn && turn.hold) return; mixing = true; live = 
 function undo() { if (mixing || !hist.length || (turn && turn.hold)) return; const [a, l, q] = hist.pop(); push(a, l, -q, 'back'); hud(); }
 function reset() { queue = []; if (turn) turn.p.removeFromParent(); turn = null; drag = null; root.add(core); build(); hist = []; moves = 0; mixing = live = false; t0 = time = party = 0; $('say').textContent = ''; hud(); }
 
-/* ---------- 音 ---------- */
-let ac, mute = keep.get('cube_mute', '0') === '1'; const tone = (a, b, t, v = .1, d = 0) => { if (!ac || mute) return; const w = ac.currentTime + d, o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(a, w); o.frequency.exponentialRampToValueAtTime(b, w + t); g.gain.setValueAtTime(v, w); g.gain.exponentialRampToValueAtTime(.0004, w + t); o.connect(g).connect(ac.destination); o.start(w); o.stop(w + t + .02); }, click = v => { tone(1500, 500, .025, v); tone(260, 150, .05, v * .8); };
-addEventListener('pointerdown', () => { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) {} }, true);
 
 /* ---------- 操作 ----------
    キューブをなぞると面が指についてくる。外をなぞる(または2本指)と、向きが変わる */
@@ -91,7 +88,7 @@ V.addEventListener('pointermove', e => { const o = fingers.get(e.pointerId); if 
 const up = e => { if (!fingers.delete(e.pointerId)) return; if (fingers.size) return; const d = drag; drag = null; V.classList.remove('hold'); if (!d) return; if (d.orbit) { if (performance.now() - spin.z > 60) spin.set(0, 0, 0); return; } if (d.turn && d.turn === turn && turn.hold) { const v = performance.now() - d.lt > 90 ? 0 : turn.vel; let to = Math.round((turn.goal + clamp(v * .13, -.7, .7)) / Q); if (e.type === 'pointercancel') to = 0; ease(turn, to, 'play'); } }; V.addEventListener('pointerup', up); V.addEventListener('pointercancel', up);
 const qx = new THREE.Quaternion(), orbit = (x, y) => { root.quaternion.premultiply(qx.setFromAxisAngle(V3(0, 1, 0), x)).premultiply(qx.setFromAxisAngle(V3(1, 0, 0).applyQuaternion(camera.quaternion), y)).normalize(); };
 addEventListener('keydown', e => { if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(); if (FACE[k] && !mixing) { const [a, l, s] = FACE[k]; push(AX[a], l, e.shiftKey ? -s : s, 'play'); } else if (k === 'z' || k === 'backspace') undo(); else if (k.startsWith('arrow')) { e.preventDefault(); orbit(k === 'arrowleft' ? -.35 : k === 'arrowright' ? .35 : 0, k === 'arrowup' ? -.35 : k === 'arrowdown' ? .35 : 0); } });
-$('mode').onclick = () => mode(!face); $('undo').onclick = undo; $('mix').onclick = mix; $('reset').onclick = reset; const showSnd = () => { $('snd').textContent = mute ? '音なし' : '音 ♪'; }; $('snd').onclick = () => { mute = !mute; keep.set('cube_mute', mute ? '1' : '0'); showSnd(); }; showSnd();
+$('mode').onclick = () => mode(!face); $('undo').onclick = undo; $('mix').onclick = mix; $('reset').onclick = reset;
 
 /* ---------- 毎フレーム ---------- */
 function step(dt) {
