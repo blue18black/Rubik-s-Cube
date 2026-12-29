@@ -6,6 +6,11 @@
 <title>ルービックキューブ 3D</title>
 <meta name="description" content="指の動きに面がついてくる、手触りのあるルービックキューブ。ブラウザですぐ遊べます。">
 <meta name="theme-color" content="#e4e7ee">
+<meta property="og:type" content="website"><meta property="og:site_name" content="ルービックキューブ 3D"><meta property="og:locale" content="ja_JP"><meta property="og:url" content="https://blue18black.github.io/Rubik-s-Cube/">
+<meta property="og:title" content="ルービックキューブ 3D"><meta property="og:description" content="指の動きに面がついてくる、手触りのあるルービックキューブ。ブラウザですぐ遊べます。">
+<meta property="og:image" content="https://blue18black.github.io/Rubik-s-Cube/images/share.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="images/app/192.png"><link rel="apple-touch-icon" href="images/app/apple.png"><link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="キューブ">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;overflow:hidden;background:#e4e7ee;color:#1d2333;font:700 16px/1.5 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic UI",sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
@@ -99,8 +104,17 @@ function step(dt) {
 function size() { const a = innerWidth / innerHeight, t = Math.tan(PI / 12), d = Math.max(3.3 / t, 2.75 / (t * a)); camera.aspect = a; R.setSize(innerWidth, innerHeight); camera.position.set(0, Math.sin(.3) * d, Math.cos(.3) * d); camera.lookAt(0, a < 1 ? 0 : -.15, 0); camera.updateProjectionMatrix(); } addEventListener('resize', size); size();
 root.rotation.set(.22, -.62, 0); build(); mode(true); hud(); let last = performance.now(); R.setAnimationLoop(() => { const n = performance.now(); step(Math.min(.05, (n - last) / 1000)); last = n; R.render(scene, camera); });
 R.domElement.addEventListener('webglcontextlost', () => { let p = 0; try { p = +sessionStorage.cube_re || 0; sessionStorage.cube_re = Date.now(); } catch (e) {} if (Date.now() - p > 60000) location.reload(); });
-window.OK3 = true; window.G3 = { solved, scr, root, V3, push, get S() { return { moves, mixing, live, turn:!!turn, q:queue.length, n:cubes.length, hist:hist.length }; } };
+window.OK3 = true; window.G3 = { solved, scr, root, camera, V3, push, get S() { return { moves, mixing, live, turn:!!turn, q:queue.length, n:cubes.length, hist:hist.length }; } };
 } catch (e) { console.warn(e); fail(); }
+</script>
+<script>
+/* 全画面とダウンロード（画面には何も出さない）。スマホで、最初に画面を押したときと、始めるボタンを押したときに全画面にする。
+   LINE などのアプリの中で開いた画面では、表示が乱れることがあるので使わない。iPhone の Safari は対応していないことがある */
+if (!/\bLine\/|FBAN|FBAV|Instagram|Twitter|; wv\)/i.test(navigator.userAgent) && document.documentElement.requestFullscreen && matchMedia('(pointer:coarse)').matches) {
+  let first = true;
+  addEventListener('click', e => { if (document.fullscreenElement || matchMedia('(display-mode:fullscreen)').matches || !first && !e.target.closest?.('#mix')) return; first = false; document.documentElement.requestFullscreen({ navigationUI:'hide' }).catch(() => {}); }, true);
+}
+if ('serviceWorker' in navigator && isSecureContext && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js', { updateViaCache:'none' }).catch(e => console.warn('ダウンロードの準備ができませんでした', e));
 </script>
 </body>
 </html>
