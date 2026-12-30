@@ -1,6 +1,6 @@
-# ルービックキューブ 3D
+# ルービックキューブ
 
-<img src="images/app/192.png" width="96" alt="ルービックキューブ 3D のアイコン">
+<img src="images/app/192.png" width="96" alt="ルービックキューブ のアイコン">
 
 https://blue18black.github.io/Rubik-s-Cube/
 
